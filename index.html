@@ -65,6 +65,8 @@
                  weight popup, first chars + ... atop the day cell)
                  and day colour swatches; colour shows on future days
                  only, past/today keep calorie shading.
+     2026-12-03  Plan: goal picker adds .33 per pound (0.33, 1.33,
+                 2.33, 3.33) alongside the 0.25 steps.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -2238,10 +2240,13 @@ function renderPlan(fresh) {
     + '<div id="plan-hit-msg"></div>'
     + '<div id="plan-result"></div>';
 
-  // Goal picker: 0–4 by 0.25; an off-grid Settings goal is slotted in.
+  // Goal picker: 0–4 by 0.25, plus a .33 step per pound (0.33, 1.33,
+  // 2.33, 3.33); an off-grid Settings goal is slotted in.
   const gSel = document.getElementById('plan-goal');
   const gVals = [];
   for (let g = 0; g <= 4.0001; g += 0.25) gVals.push(Math.round(g * 100) / 100);
+  for (let lb = 0; lb < 4; lb++) gVals.push(Math.round((lb + 0.33) * 100) / 100);
+  gVals.sort((a, b) => a - b);
   if (!gVals.includes(goal)) { gVals.push(goal); gVals.sort((a, b) => a - b); }
   gVals.forEach(g => {
     const o = document.createElement('option');
