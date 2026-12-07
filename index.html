@@ -2117,10 +2117,11 @@ function renderWeekly() {
   if (current) {
     const remaining = dateRange(current.prevAnchor, addDays(current.anchor, -1))
       .filter(d => d > todayStr()).length;
-    const parts = [];
-    if (remaining > 0) parts.push(remaining + 'd ahead at Default');
-    parts.push('today at ' + (weekTodayActual ? 'logged' : 'Default'));
-    notes += '<div class="wk-note">In progress \u2014 ' + parts.join(', ') + '.</div>';
+    const ahead = remaining > 0 ? 'the ' + remaining + ' day' + (remaining === 1 ? '' : 's') + ' ahead' : '';
+    let txt;
+    if (!weekTodayActual) txt = 'Default for ' + (ahead ? ahead + ' and today' : 'today');
+    else txt = (ahead ? 'Default for ' + ahead + ', and ' : '') + 'what\u2019s logged for today';
+    notes += '<div class="wk-note">This week\u2019s projection uses ' + txt + '.</div>';
   }
   const unlogged = unloggedInRange();
   if (unlogged.length > 0) {
