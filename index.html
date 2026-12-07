@@ -67,6 +67,15 @@
                  only, past/today keep calorie shading.
      2026-12-03  Plan: goal picker adds .33 per pound (0.33, 1.33,
                  2.33, 3.33) alongside the 0.25 steps.
+     2026-12-06  Naming: Plan tab is now Goal (tab) / Week goal (page);
+                 Settings targets are Default weekday/weekend. Cal tab
+                 is Calendar. Today target popup: Week goal / Default /
+                 Manual buttons, wheel removed; a day uses Week goal if
+                 saved for it, else Default. "Today uses Plan" removed.
+                 Week: Cal/day column and total switches removed (no
+                 Cal/day, month totals 1st to 1st); Settings weekly goal
+                 removed, Week goal starts at 2.5. Calendar, Graph and
+                 Week always use Default; notes say so.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -177,26 +186,20 @@ html, body {
 .cal-summary .remaining.under { color: var(--green); }
 .cal-summary .of-target { font-size: 12px; color: var(--text-dim); }
 .cal-summary #day-remaining { cursor: pointer; }
-.wheel-wrap { position: relative; height: 180px; margin-bottom: 20px; }
-.wheel-wrap::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 72px; height: 36px;
-  border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent);
-  pointer-events: none;
+.tgt-opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 8px; }
+.tgt-opt { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.tgt-opt.sel { border-color: var(--accent); color: var(--accent); }
+.tgt-opt:disabled { opacity: 0.4; }
+.tgt-val { font-family: var(--mono); }
+.tgt-manual { display: flex; gap: 8px; }
+.tgt-manual .tgt-opt { flex: 1; }
+.tgt-manual input {
+  width: 110px; text-align: right; background: var(--bg);
+  border: 1px solid var(--text-faint); color: var(--text);
+  font-family: var(--mono); font-size: 16px; padding: 8px 10px;
+  border-radius: 8px; outline: none;
 }
-.wheel-wrap::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(var(--surface), transparent 35%, transparent 65%, var(--surface));
-}
-.wheel {
-  height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch;
-}
-.wheel::-webkit-scrollbar { display: none; }
-.wheel .wheel-pad { height: 72px; }
-.wheel .wheel-item {
-  height: 36px; line-height: 36px; text-align: center; scroll-snap-align: center;
-  font-family: var(--mono); font-size: 20px; color: var(--text);
-}
+.tgt-manual input:focus { border-color: var(--accent); }
 .cal-summary .manual-note { font-size: 11px; font-family: var(--mono); color: var(--yellow); margin-top: 2px; }
 
 .cal-bar-wrap {
@@ -551,7 +554,7 @@ input[type="date"] { -webkit-appearance: none; }
   </button>
   <button class="tab-btn" data-tab="calendar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="6" y="13" width="3" height="3" rx="0.5"/><rect x="10.5" y="13" width="3" height="3" rx="0.5"/><rect x="15" y="13" width="3" height="3" rx="0.5"/></svg>
-    Cal
+    Calendar
   </button>
   <button class="tab-btn" data-tab="graph">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -563,7 +566,7 @@ input[type="date"] { -webkit-appearance: none; }
   </button>
   <button class="tab-btn" data-tab="plan">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
-    Plan
+    Goal
   </button>
   <button class="tab-btn" data-tab="settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -623,6 +626,7 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="legend-item" id="legend-projected"><div class="legend-dot" style="background:#b06ce8"></div> Projected</div>
   </div>
   <div class="canvas-wrap"><canvas id="weight-chart" height="250"></canvas></div>
+  <div class="set-note" style="margin:-4px 0 10px;">Projections use the Default target.</div>
   <div id="calorie-chart-wrap">
   <div class="canvas-wrap"><canvas id="calorie-chart" height="200"></canvas></div>
   <div class="legend">
@@ -651,7 +655,7 @@ input[type="date"] { -webkit-appearance: none; }
 
 <!-- PLAN PANEL -->
 <div class="panel" id="panel-plan">
-  <div class="panel-header" style="margin-bottom:4px;">Plan</div>
+  <div class="panel-header" style="margin-bottom:4px;">Week goal</div>
   <div class="modal-subtitle" id="plan-sub"></div>
   <div class="goal-body" id="plan-body"></div>
   <div class="plan-buttons" id="plan-buttons">
@@ -671,6 +675,7 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Unlogged</div>
     <div class="legend-item">&#x1F37A; Drank</div>
   </div>
+  <div class="set-note" style="margin:-2px 0 10px;">Colors and projections use the Default target.</div>
   <div id="calendar-grid"></div>
 </div>
 
@@ -684,18 +689,13 @@ input[type="date"] { -webkit-appearance: none; }
       <input type="number" id="set-tdee" placeholder="2650" inputmode="numeric">
     </div>
     <div class="setting-row">
-      <label>Weekday target (cal)</label>
+      <label>Default weekday (cal)</label>
       <select id="set-target-weekday"></select>
     </div>
     <div class="setting-row">
-      <label>Weekend target (cal)</label>
+      <label>Default weekend (cal)</label>
       <select id="set-target-weekend"></select>
     </div>
-    <div class="setting-row">
-      <label>Today uses Plan</label>
-      <span class="switch"><input type="checkbox" id="set-day-use-plan"><span class="track"></span></span>
-    </div>
-    <div class="set-note">Today tab target comes from the saved Plan for that day. Marked (plan) only when it differs from the targets above.</div>
     <div id="weekly-projection" style="margin-top:12px;padding:10px;background:var(--bg);border-radius:8px;font-family:var(--mono);font-size:13px;color:var(--text-dim);"></div>
     <div style="font-size:11px;color:var(--text-faint);margin-top:8px;font-family:var(--mono);line-height:1.5;">Day colours &mdash; <span style="color:var(--green);">green</span>: at or under target &middot; <span style="color:var(--yellow);">yellow</span>: over target but under TDEE &middot; <span style="color:var(--accent);">red</span>: over TDEE &middot; <span style="color:var(--purple);">purple</span>: never logged, shown as &quot;!&quot; and counted as TDEE so weight holds flat.</div>
   </div>
@@ -706,20 +706,6 @@ input[type="date"] { -webkit-appearance: none; }
       <select id="set-week-start"></select>
     </div>
     <div class="set-note">Re-slices the calendar grid and every weekly row, including past weeks. Weekend targets stay on Sat/Sun.</div>
-    <div class="setting-row set-divider">
-      <label>Cal/day column</label>
-      <span class="switch"><input type="checkbox" id="set-show-calday"><span class="track"></span></span>
-    </div>
-    <div class="setting-row">
-      <label>Total column</label>
-      <span class="switch"><input type="checkbox" id="set-four-week"><span class="track"></span></span>
-    </div>
-    <div class="set-note" id="set-four-week-note"></div>
-    <div class="setting-row set-divider">
-      <label>Weekly loss goal (lbs)</label>
-      <input type="number" id="set-weekly-goal" placeholder="none" step="0.1" inputmode="decimal">
-    </div>
-    <div class="set-note">Used by Check goal on the Week tab. Today counts as logged or at target, following the &quot;Count today as logged&quot; toggle there.</div>
   </div>
   <div class="setting-group">
     <h3>// graph</h3>
@@ -803,14 +789,19 @@ input[type="date"] { -webkit-appearance: none; }
 <!-- CALS LEFT MODAL (display-only override for one day) -->
 <div class="modal-overlay" id="left-modal">
   <div class="modal">
-    <div class="modal-title">Target for Today</div>
+    <div class="modal-title">Target</div>
     <div class="modal-subtitle" id="left-modal-date"></div>
-    <div class="wheel-wrap"><div class="wheel" id="left-wheel"></div></div>
-    <div class="modal-subtitle" style="margin:-8px 0 20px;font-size:11px;">Display only, this day only. Doesn't change targets or any other numbers.</div>
+    <div class="tgt-opts">
+      <button class="btn btn-outline tgt-opt" data-src="goal"><span>Week goal</span><span class="tgt-val" id="tgt-val-goal"></span></button>
+      <button class="btn btn-outline tgt-opt" data-src="default"><span>Default</span><span class="tgt-val" id="tgt-val-default"></span></button>
+      <div class="tgt-manual">
+        <button class="btn btn-outline tgt-opt" data-src="manual"><span>Manual</span></button>
+        <input type="number" id="tgt-manual-input" inputmode="numeric" placeholder="cal">
+      </div>
+    </div>
+    <div class="modal-subtitle" style="margin:4px 0 16px;font-size:11px;">This day only, Today tab only. Calendar, Graph and Week use Default.</div>
     <div class="modal-buttons">
       <button class="btn btn-outline" id="left-modal-cancel">Cancel</button>
-      <button class="btn btn-danger btn-sm" id="left-modal-clear" style="display:none;">Reset</button>
-      <button class="btn btn-green" id="left-modal-save">Save</button>
     </div>
   </div>
 </div>
@@ -841,7 +832,7 @@ function getStore() {
 function defaultStore() {
   return {
     settings: { tdee: 2650, targetWeekday: 1250, targetWeekend: 1750, calStart: addDays(todayStr(), -28), calWeeks: 26, showProjection: true, showTrend: true, showCalChart: true, weekTodayActual: false, weekStart: 1,
-                showCalDay: true, fourWeekTotal: false, weeklyGoal: null },
+              },
     days: {}
   };
 }
@@ -908,15 +899,30 @@ function getTargetForDate(dateStr) {
   return isWeekend ? (s.targetWeekend || 1750) : (s.targetWeekday || 1250);
 }
 
-// Target the Today tab starts from: the saved Plan value for that day when
-// the Settings switch is on and a plan was saved covering it, else Settings.
-// Only the Day panel reads this; every other view stays on getTargetForDate().
+// Today tab target. Three sources, picked in the target popup and stored on
+// the day as day.targetSrc ('goal' | 'default' | 'manual'):
+//   goal    — the saved Week goal value for that day
+//   default — the Settings weekday/weekend target
+//   manual  — day.manualTarget, this day only
+// With no pick, a day uses the Week goal if one is saved for it, else Default.
+// Only the Day panel reads this; Calendar, Graph and Week stay on Default
+// via getTargetForDate().
+function weekGoalFor(dateStr) {
+  const sv = store.settings.plan;
+  return (sv && sv.cals && typeof sv.cals[dateStr] === 'number') ? sv.cals[dateStr] : null;
+}
 function getDayTarget(dateStr) {
   const base = getTargetForDate(dateStr);
-  const sv = store.settings.plan;
-  if (store.settings.dayUsePlan === true && sv && sv.cals && typeof sv.cals[dateStr] === 'number')
-    return { target: sv.cals[dateStr], fromPlan: sv.cals[dateStr] !== base };
-  return { target: base, fromPlan: false };
+  const day = store.days[dateStr] || {};
+  const wg = weekGoalFor(dateStr);
+  let src = day.targetSrc;
+  if (src === 'manual' && typeof day.manualTarget !== 'number') src = null;
+  if (src === 'goal' && wg === null) src = null;
+  if (!src) src = typeof day.manualTarget === 'number' && !day.targetSrc ? 'manual'
+                : (wg !== null ? 'goal' : 'default');
+  if (src === 'manual') return { target: day.manualTarget, src };
+  if (src === 'goal') return { target: wg, src };
+  return { target: base, src: 'default' };
 }
 
 function getTDEE() { return store.settings.tdee || 2650; }
@@ -1137,11 +1143,9 @@ function goToDay(dateStr) {
 // ============================================================
 function renderDay() {
   const day = getDay(store, currentDate);
-  const { target, fromPlan } = getDayTarget(currentDate);
+  const { target, src } = getDayTarget(currentDate);
   const total = dayTotal(day);
-  // Manual target is display-only: it only changes the "left/over" number.
-  const hasManual = typeof day.manualTarget === 'number';
-  const remaining = (hasManual ? day.manualTarget : target) - total;
+  const remaining = target - total;
   const isToday = currentDate === todayStr();
   const d = parseDate(currentDate);
   const isWeekend = (d.getDay() === 0 || d.getDay() === 6);
@@ -1160,10 +1164,11 @@ function renderDay() {
     remEl.className = 'remaining over';
   }
   const tgtEl = document.getElementById('day-target-label');
-  tgtEl.textContent = hasManual
-    ? 'of ' + day.manualTarget.toLocaleString() + ' (manual target)'
-    : 'of ' + target.toLocaleString() + (fromPlan ? ' (plan)' : isWeekend ? ' (wknd)' : ' (wkday)');
-  tgtEl.style.color = hasManual ? 'var(--yellow)' : fromPlan ? 'var(--blue)' : '';
+  // (goal) only shows when the Week goal differs from Default.
+  const showGoal = src === 'goal' && target !== getTargetForDate(currentDate);
+  tgtEl.textContent = 'of ' + target.toLocaleString()
+    + (src === 'manual' ? ' (manual)' : showGoal ? ' (goal)' : isWeekend ? ' (wknd)' : ' (wkday)');
+  tgtEl.style.color = src === 'manual' ? 'var(--yellow)' : showGoal ? 'var(--blue)' : '';
 
   const bar = document.getElementById('day-bar');
   const pct = target > 0 ? Math.max(0, Math.min((total / target) * 100, 100)) : 0;
@@ -1297,43 +1302,40 @@ document.getElementById('drink-toggle').addEventListener('click', () => {
 });
 
 // ============================================================
-// CALS LEFT MODAL — display-only override of the "left" number for one day.
-// The wheel picks a target for this day (day.manualTarget); left = that - eaten. Nothing else reads this field.
+// TARGET MODAL — tap the "left" number. Pick where this day's Today target
+// comes from: Week goal, Default, or a Manual number. Stored on the day as
+// targetSrc (+ manualTarget). Nothing outside the Day panel reads these.
 // ============================================================
 document.getElementById('day-remaining').addEventListener('click', () => {
+  const { src } = getDayTarget(currentDate);
+  const wg = weekGoalFor(currentDate);
   const day = getDay(store, currentDate);
-  const total = dayTotal(day);
-  const hasManual = typeof day.manualTarget === 'number';
-  const cur = hasManual ? day.manualTarget : getDayTarget(currentDate).target;
   document.getElementById('left-modal-date').textContent = formatDate(currentDate);
-  document.getElementById('left-modal-clear').style.display = hasManual ? 'block' : 'none';
+  const gBtn = document.querySelector('.tgt-opt[data-src="goal"]');
+  gBtn.disabled = wg === null;
+  document.getElementById('tgt-val-goal').textContent = wg === null ? 'none saved' : wg.toLocaleString();
+  document.getElementById('tgt-val-default').textContent = getTargetForDate(currentDate).toLocaleString();
+  document.getElementById('tgt-manual-input').value = typeof day.manualTarget === 'number' ? day.manualTarget : '';
+  document.querySelectorAll('.tgt-opt').forEach(btn => btn.classList.toggle('sel', btn.dataset.src === src));
   document.getElementById('left-modal').classList.add('show');
-  buildLeftWheel();
-  const idx = Math.max(0, Math.min(LEFT_MAX / LEFT_STEP, Math.round(cur / LEFT_STEP)));
-  document.getElementById('left-wheel').scrollTop = idx * WHEEL_ITEM_H;
 });
-const LEFT_MAX = 3500, LEFT_STEP = 50, WHEEL_ITEM_H = 36;
-function buildLeftWheel() {
-  const w = document.getElementById('left-wheel');
-  if (w.childElementCount) return;
-  let html = '<div class="wheel-pad"></div>';
-  for (let v = 0; v <= LEFT_MAX; v += LEFT_STEP) html += '<div class="wheel-item">' + v.toLocaleString() + '</div>';
-  w.innerHTML = html + '<div class="wheel-pad"></div>';
-}
-function leftWheelValue() {
-  const idx = Math.round(document.getElementById('left-wheel').scrollTop / WHEEL_ITEM_H);
-  return Math.max(0, Math.min(LEFT_MAX, idx * LEFT_STEP));
-}
 function closeLeftModal() { document.getElementById('left-modal').classList.remove('show'); }
-document.getElementById('left-modal-save').addEventListener('click', () => {
+function setTargetSrc(src) {
   const day = getDay(store, currentDate);
-  day.manualTarget = leftWheelValue();
+  if (src === 'manual') {
+    const v = parseInt(document.getElementById('tgt-manual-input').value);
+    if (!(v >= 0)) { document.getElementById('tgt-manual-input').focus(); return; }
+    day.manualTarget = v;
+  } else {
+    delete day.manualTarget;
+  }
+  day.targetSrc = src;
   saveStore(store); closeLeftModal(); renderDay();
-});
-document.getElementById('left-modal-clear').addEventListener('click', () => {
-  const day = getDay(store, currentDate);
-  delete day.manualTarget;
-  saveStore(store); closeLeftModal(); renderDay();
+}
+document.querySelectorAll('.tgt-opt').forEach(btn =>
+  btn.addEventListener('click', () => setTargetSrc(btn.dataset.src)));
+document.getElementById('tgt-manual-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') setTargetSrc('manual');
 });
 document.getElementById('left-modal-cancel').addEventListener('click', closeLeftModal);
 document.getElementById('left-modal').addEventListener('click', (e) => {
@@ -2056,26 +2058,16 @@ function renderWeekly() {
   // Last day of the row's week; the anchor is exclusive, so back up one.
   const lastDayOf = (r) => addDays(r.anchor, -1);
   const today = todayStr();
-  const fourWeek = store.settings.fourWeekTotal === true;
-  const showCalDay = store.settings.showCalDay !== false;
 
-  // A total sits on the row where its period closes, and stays blank until
-  // that closing day has passed, so it never shows a half-finished number.
-  //   month:  the week holding the month's last day, i.e. the row whose
-  //           first day and closing anchor fall in different months.
-  //   4-week: every 4th row counted from the range start.
+  // Month total: weight on the 1st vs the 1st of the next month. It sits on
+  // the week holding the month's last day (the row whose first day and
+  // closing anchor fall in different months), and stays blank until that
+  // day has passed, so it never shows a half-finished number.
   function totalFor(r, i) {
-    let open, close, tag;
-    if (fourWeek) {
-      if ((i + 1) % 4 !== 0) return null;
-      open = rows[i - 3].prevAnchor; close = r.anchor;
-      tag = '4 wks to ' + shortDate(lastDayOf(r));
-    } else {
-      const ym = r.prevAnchor.slice(0, 7);
-      if (r.anchor.slice(0, 7) === ym) return null;   // month doesn't close in this week
-      open = firstOf(ym); close = firstOf(nextMonth(ym));
-      tag = monthLabel(ym);
-    }
+    const ym = r.prevAnchor.slice(0, 7);
+    if (r.anchor.slice(0, 7) === ym) return null;   // month doesn't close in this week
+    const open = firstOf(ym), close = firstOf(nextMonth(ym));
+    const tag = monthLabel(ym);
     if (addDays(close, -1) >= today) return { cell: '' };
     const wOpen = weightOn(open), wClose = weightOn(close);
     if (wOpen === null || wClose === null) {
@@ -2097,7 +2089,6 @@ function renderWeekly() {
     if (tot) anyMonth = true;
     const totCell = tot ? tot.cell : '';
 
-    const perDay = Math.round(r.intake / r.dayCount);
     const isLatest = i === rows.length - 1 && !r.inProgress;
 
     // The row is labelled by the day that closes the week. Every figure
@@ -2111,14 +2102,12 @@ function renderWeekly() {
       + '<td>' + label + '</td>'
       + '<td>' + (r.change === null ? fmtLoss(null) : markScale(fmtLoss(r.change), r.prevAnchor, r.anchor)) + '</td>'
       + '<td>' + totCell + '</td>'
-      + (showCalDay ? '<td class="wk-cal">' + perDay.toLocaleString() + '</td>' : '')
       + '</tr>';
   }).join('');
 
   tblEl.innerHTML = '<table class="wk-table"><thead><tr>'
     + '<th>Week<br>ending</th><th>Week</th>'
-    + (fourWeek ? '<th>4 wk<br>total</th>' : '<th>Prev mth<br>total</th>')
-    + (showCalDay ? '<th>Cal/day<br>(wk)</th>' : '')
+    + '<th>Prev mth<br>total</th>'
     + '</tr></thead><tbody>' + body + '</tbody></table>';
   setWeeklyHeadOffset();
 
@@ -2129,8 +2118,8 @@ function renderWeekly() {
     const remaining = dateRange(current.prevAnchor, addDays(current.anchor, -1))
       .filter(d => d > todayStr()).length;
     const parts = [];
-    if (remaining > 0) parts.push(remaining + 'd ahead at target');
-    parts.push('today at ' + (weekTodayActual ? 'logged' : 'target'));
+    if (remaining > 0) parts.push(remaining + 'd ahead at Default');
+    parts.push('today at ' + (weekTodayActual ? 'logged' : 'Default'));
     notes += '<div class="wk-note">In progress \u2014 ' + parts.join(', ') + '.</div>';
   }
   const unlogged = unloggedInRange();
@@ -2142,6 +2131,7 @@ function renderWeekly() {
   }
   const anyScale = rows.some(r => r.change !== null && scaleInside(r.prevAnchor, r.anchor));
   if (anyScale) notes += '<div class="wk-note"><span class="wk-scale">Blue</span> = includes a scale weigh-in used in calculations.</div>';
+  if (anyMonth) notes += '<div class="wk-note">Month total: 1st to 1st.</div>';
   noteEl.innerHTML = notes;
 }
 
@@ -2161,10 +2151,11 @@ function setWeeklyHeadOffset() {
 window.addEventListener('resize', setWeeklyHeadOffset);
 
 // ============================================================
-// PLAN TAB
+// GOAL TAB (tab label "Goal", page and everywhere else "Week goal")
 //
-// A sandbox for the current week. Nothing here feeds back into any other
-// view or setting; the only thing it writes is its own saved snapshot.
+// A sandbox for the current week. Its saved snapshot is the Week goal the
+// Today tab can use as a day's target; Calendar, Graph and Week never read
+// it, they always use the Default targets from Settings.
 //
 // Every day of the week is listed. Days before today are greyed out and
 // show what counts for them (logged, or TDEE when unlogged). Today starts
@@ -2180,6 +2171,7 @@ const SHORT_DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dayTag = (d) => SHORT_DAY[parseDate(d).getDay()] + ' ' + shortDate(d);
 const fmtCal = (n) => Math.round(n).toLocaleString();
 const PLAN_MIN_DAY = 0;
+const DEFAULT_WEEK_GOAL = 2.5;   // lbs; starting goal for a week with nothing saved
 
 let plan = null;   // { cur, model, goal, days: [{ d, past, target, floor, cal }] }
 
@@ -2218,10 +2210,10 @@ function renderPlan(fresh) {
       cal: (isToday && logged !== null) ? logged : target };
     if (saved && saved.cals[d] !== undefined) x.cal = saved.cals[d];
     x.src = (saved && saved.srcs && saved.srcs[d] && saved.cals[d] === x.cal) ? saved.srcs[d] : planSrc(x);
+    if (x.src === 'target') x.src = 'default';
     return x;
   });
-  const settingsGoal = store.settings.weeklyGoal > 0 ? store.settings.weeklyGoal : 0;
-  const goal = (saved && typeof saved.goal === 'number') ? saved.goal : settingsGoal;
+  const goal = (saved && typeof saved.goal === 'number') ? saved.goal : DEFAULT_WEEK_GOAL;
   plan = { cur, model, goal, days };
 
   sub.textContent = 'Week ending ' + dayTag(addDays(cur.anchor, -1))
@@ -2286,8 +2278,8 @@ function renderPlan(fresh) {
     const x = plan.days[+b.dataset.i];
     if (x.past) return;
     // Today flips between target and what's logged; other days go to target.
-    if (x.isToday && x.src === 'target') setPlanDay(+b.dataset.i, x.logged, 'actual');
-    else setPlanDay(+b.dataset.i, x.target, 'target');
+    if (x.isToday && x.src === 'default') setPlanDay(+b.dataset.i, x.logged, 'actual');
+    else setPlanDay(+b.dataset.i, x.target, 'default');
     document.getElementById('plan-hit-msg').innerHTML = '';
     renderPlanResult();
   }));
@@ -2297,10 +2289,10 @@ function renderPlan(fresh) {
 }
 
 // Where a day's number came from, shown beside its picker:
-//   target, actual (logged), TDEE (unlogged past day), to goal (set by
+//   default, actual (logged), TDEE (unlogged past day), to goal (set by
 //   Hit goal) or manual (picked on the wheel).
 function planSrc(x) {
-  if (Number(x.cal) === Number(x.target)) return 'target';
+  if (Number(x.cal) === Number(x.target)) return 'default';
   if (x.isToday && Number(x.cal) === Number(x.logged)) return 'actual';
   return 'manual';
 }
@@ -2347,7 +2339,7 @@ function renderPlanResult() {
   const pw = planWeights();
   if (!pw) {
     el.innerHTML = '<div class="goal-opt"><b>No starting weight</b>Log a weigh-in on or before '
-      + dayTag(plan.cur.prevAnchor) + ' to plan this week.</div>';
+      + dayTag(plan.cur.prevAnchor) + ' to set a week goal.</div>';
     return;
   }
   const { wEnd, loss } = pw;
@@ -2414,13 +2406,13 @@ document.getElementById('plan-save').addEventListener('click', () => {
   plan.days.filter(x => !x.past).forEach(x => { cals[x.d] = Number(x.cal); srcs[x.d] = x.src; });
   store.settings.plan = { week: plan.cur.prevAnchor, goal: plan.goal, cals, srcs, savedOn: todayStr() };
   saveStore(store);
-  showToast('Plan saved');
+  showToast('Week goal saved');
   renderDay();
   document.getElementById('plan-sub').textContent =
     'Week ending ' + dayTag(addDays(plan.cur.anchor, -1)) + ' · saved ' + dayTag(todayStr());
 });
-// Reset refills from what's logged now and the Settings goal. The saved
-// plan is left alone until Save is pressed.
+// Reset refills from what's logged now and the 2.5 lb starting goal. The
+// saved Week goal is left alone until Save is pressed.
 document.getElementById('plan-reset').addEventListener('click', () => renderPlan(true));
 
 // ============================================================
@@ -2476,17 +2468,6 @@ function ensureCalOption(sel, val) {
   after ? sel.insertBefore(o, after) : sel.appendChild(o);
 }
 
-// The text beside each two-way switch says which side is active.
-function updateSwitchNotes() {
-  document.getElementById('set-four-week-note').textContent =
-    document.getElementById('set-four-week').checked
-      ? 'On: 4-week total, in fixed blocks from the range start, shown on each 4th week.'
-      : 'Off: month total, weight on the 1st vs the 1st of the next month.';
-}
-
-['set-four-week'].forEach(id =>
-  document.getElementById(id).addEventListener('change', updateSwitchNotes));
-
 function loadSettings() {
   suppressAutosave = true;
   const s = store.settings;
@@ -2500,12 +2481,7 @@ function loadSettings() {
   document.getElementById('set-week-start').value = weekStartDay();
   document.getElementById('set-cal-start').value = calStart();
   document.getElementById('set-cal-weeks').value = calWeeks();
-  document.getElementById('set-show-calday').checked = s.showCalDay !== false;
   document.getElementById('set-show-calchart').checked = s.showCalChart !== false;
-  document.getElementById('set-day-use-plan').checked = s.dayUsePlan === true;
-  document.getElementById('set-four-week').checked = s.fourWeekTotal === true;
-  document.getElementById('set-weekly-goal').value = (s.weeklyGoal > 0) ? s.weeklyGoal : '';
-  updateSwitchNotes();
   updateWeeklyProjection();
   suppressAutosave = false;
 }
@@ -2528,18 +2504,13 @@ function saveSettingsNow() {
   store.settings.weekStart = (wsVal >= 0 && wsVal <= 6) ? wsVal : 1;
   store.settings.calStart = document.getElementById('set-cal-start').value || addDays(todayStr(), -28);
   store.settings.calWeeks = clampWeeks(document.getElementById('set-cal-weeks').value, 26);
-  store.settings.showCalDay = document.getElementById('set-show-calday').checked;
   store.settings.showCalChart = document.getElementById('set-show-calchart').checked;
-  store.settings.dayUsePlan = document.getElementById('set-day-use-plan').checked;
-  store.settings.fourWeekTotal = document.getElementById('set-four-week').checked;
-  const goal = parseFloat(document.getElementById('set-weekly-goal').value);
-  store.settings.weeklyGoal = (goal > 0) ? goal : null;
   saveStore(store); showToast('Saved');
   updateWeeklyProjection(); renderDay();
 }
 
 ['set-tdee', 'set-target-weekday', 'set-target-weekend', 'set-week-start', 'set-cal-start', 'set-cal-weeks',
- 'set-show-calday', 'set-show-calchart', 'set-day-use-plan', 'set-four-week', 'set-weekly-goal']
+ 'set-show-calchart']
   .forEach(id => document.getElementById(id).addEventListener('change', saveSettingsNow));
 
 function updateWeeklyProjection() {
