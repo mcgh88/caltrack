@@ -2118,9 +2118,18 @@ function renderWeekly() {
     const remaining = dateRange(current.prevAnchor, addDays(current.anchor, -1))
       .filter(d => d > todayStr()).length;
     const ahead = remaining > 0 ? 'the ' + remaining + ' day' + (remaining === 1 ? '' : 's') + ' ahead' : '';
-    let txt;
-    if (!weekTodayActual) txt = 'Default for ' + (ahead ? ahead + ' and today' : 'today');
-    else txt = (ahead ? 'Default for ' + ahead + ', and ' : '') + 'what\u2019s logged for today';
+    const hasPast = current.prevAnchor < todayStr();
+    // Group days by source: actual = past days (+ today if counted as logged),
+    // Default target = days ahead (+ today if not).
+    const join = (xs) => xs.join(' and ');
+    const act = [], def = [];
+    if (hasPast) act.push('past days');
+    if (ahead) def.push(ahead);
+    (weekTodayActual ? act : def).push('today');
+    const groups = [];
+    if (act.length) groups.push('actual for ' + join(act));
+    if (def.length) groups.push('Default target for ' + join(def));
+    const txt = groups.join(', and ');
     notes += '<div class="wk-note">This week\u2019s projection uses ' + txt + '.</div>';
   }
   const unlogged = unloggedInRange();
