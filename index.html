@@ -91,6 +91,9 @@
      2026-12-09  Forecast: start date picker (blank = this week's first
                  day); length counts from it. Past/today weights match
                  Calendar exactly; projections only move days after.
+     2026-12-09  Forecast goal dates: switch in the day popup (any
+                 number of them). Gold frame, star, weight in a gold
+                 pill. Reset leaves them; in export/import.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -587,6 +590,19 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .fc-grid .cal-day-cals.dflt { font-weight: 400; opacity: 0.55; }
 #panel-forecast .fc-grid .cal-weight { position: static; font-size: 13px; font-weight: 600; }
 #panel-forecast .fc-grid .cal-weight.projected { color: rgba(78,204,163,0.8); }
+/* Goal dates: solid gold frame, star, and the weight in a gold pill. */
+#panel-forecast .fc-grid .cal-cell.goal {
+  outline: 3px solid #ffd34d; outline-offset: -3px;
+  box-shadow: 0 0 12px rgba(255,211,77,0.55);
+}
+#panel-forecast .fc-grid .cal-cell.goal::after {
+  content: '\2605'; position: absolute; top: 1px; right: 4px;
+  font-size: 13px; color: #ffd34d; line-height: 1.2;
+}
+#panel-forecast .fc-grid .cal-cell.goal .cal-weight {
+  background: #ffd34d; color: #1a1a2e; border-radius: 5px;
+  padding: 1px 3px; font-size: 14px; font-weight: 800;
+}
 </style>
 </head>
 <body>
@@ -894,7 +910,11 @@ input[type="date"] { -webkit-appearance: none; }
       <input type="number" id="proj-modal-input" inputmode="numeric" placeholder="cal">
       <span class="weight-unit">cal</span>
     </div>
-    <div class="modal-subtitle" id="proj-modal-hint" style="margin:-10px 0 18px;font-size:11px;"></div>
+    <div class="modal-subtitle" id="proj-modal-hint" style="margin:-10px 0 14px;font-size:11px;"></div>
+    <div class="setting-row" style="margin:0 0 18px;">
+      <label for="proj-modal-goal" style="color:#ffd34d;font-weight:600;">&#9733; Goal date</label>
+      <span class="switch"><input type="checkbox" id="proj-modal-goal"><span class="track"></span></span>
+    </div>
     <div class="modal-buttons">
       <button class="btn btn-outline" id="proj-modal-cancel">Cancel</button>
       <button class="btn btn-danger btn-sm" id="proj-modal-clear" style="display:none;">Clear</button>
@@ -1744,6 +1764,11 @@ function renderCalendar() {
 // take a projected calorie number (store.forecast[date]); blank days use the
 // Default target. Projections only feed this tab's weight chain; Calendar,
 // Graph, Week and Goal never read them. Reset clears them all.
+// Goal dates for the Forecast tab: { date: true }. Set from the day popup.
+function forecastGoals() {
+  if (!store.forecastGoals || typeof store.forecastGoals !== 'object') store.forecastGoals = {};
+  return store.forecastGoals;
+}
 function forecastMap() {
   if (!store.forecast || typeof store.forecast !== 'object') store.forecast = {};
   return store.forecast;
@@ -1831,6 +1856,7 @@ function renderForecast() {
     cell.className = 'cal-cell ' + forecastStatus(rec);
     if (rec.isToday) cell.classList.add('today-cell');
     if (rec.projected !== null) cell.classList.add('proj');
+    if (forecastGoals()[dateStr]) cell.classList.add('goal');
 
     let html = `<span class="cal-day-num">${label}</span>`;
     if (rec.projected !== null) {
@@ -1885,6 +1911,7 @@ function openProjModal(dateStr) {
     'Default ' + getTargetForDate(dateStr).toLocaleString()
     + (logged !== null ? ' · logged so far ' + logged.toLocaleString() : '');
   document.getElementById('proj-modal-clear').style.display = has ? 'block' : 'none';
+  document.getElementById('proj-modal-goal').checked = !!forecastGoals()[dateStr];
   document.getElementById('proj-modal').classList.add('show');
   setTimeout(() => inp.focus(), 100);
 }
@@ -1905,6 +1932,13 @@ document.getElementById('proj-modal-clear').addEventListener('click', () => {
   saveStore(store); closeProjModal(); renderForecast();
 });
 document.getElementById('proj-modal-cancel').addEventListener('click', closeProjModal);
+// Goal switch saves the moment it flips, separate from the calorie number.
+document.getElementById('proj-modal-goal').addEventListener('change', (e) => {
+  if (!projModalDate) return;
+  if (e.target.checked) forecastGoals()[projModalDate] = true;
+  else delete forecastGoals()[projModalDate];
+  saveStore(store); renderForecast();
+});
 document.getElementById('proj-modal').addEventListener('click', (e) => {
   if (e.target === document.getElementById('proj-modal')) closeProjModal();
 });
@@ -2887,7 +2921,7 @@ function updateWeeklyProjection() {
 
 // Export / Import / Clear
 document.getElementById('export-btn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ settings: store.settings, days: store.days, forecast: forecastMap() }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ settings: store.settings, days: store.days, forecast: forecastMap(), forecastGoals: forecastGoals() }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = 'caltrack_export.json'; a.click();
   URL.revokeObjectURL(url); showToast('Data exported');
@@ -2904,6 +2938,7 @@ document.getElementById('import-file').addEventListener('change', (e) => {
       if (imported.days) { Object.assign(store.days, imported.days); didImport = true; }
       if (imported.settings) { store.settings = Object.assign({}, store.settings, imported.settings); didImport = true; }
       if (imported.forecast && typeof imported.forecast === 'object') { Object.assign(forecastMap(), imported.forecast); didImport = true; }
+      if (imported.forecastGoals && typeof imported.forecastGoals === 'object') { Object.assign(forecastGoals(), imported.forecastGoals); didImport = true; }
       if (didImport) {
         saveStore(store); applyTabVisibility();
         showToast(imported.settings ? 'Data & settings imported' : 'Day data imported');
