@@ -96,6 +96,9 @@
                  pill. Reset leaves them; in export/import.
      2026-12-09  Forecast: past days plain grey (no target colours);
                  goal dates blue instead of gold.
+     2026-12-09  sw.js restored (had been emptied by accident): offline
+                 cache, network first with no-cache revalidation, update
+                 check on open/foreground, so pushes show up promptly.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -2978,7 +2981,15 @@ applyTabVisibility();
 // Open on Today, or the first tab still shown if Today is switched off.
 switchToTab(visibleTabs().includes('day') ? 'day' : visibleTabs()[0]);
 document.getElementById('toggle-week-today').checked = weekTodayActual;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Check for a newer service worker on every open and whenever the app
+// comes back to the foreground, so home-screen copies don't lag behind.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+}
 
 if (!CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
