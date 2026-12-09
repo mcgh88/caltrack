@@ -88,6 +88,9 @@
                  weeks or to a picked date (dropdown). One continuous
                  grid; big calories + weight, date small in the corner.
                  Blank future days show the Default target, dimmed.
+     2026-12-09  Forecast: start date picker (blank = this week's first
+                 day); length counts from it. Past/today weights match
+                 Calendar exactly; projections only move days after.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -564,7 +567,7 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .cal-cell.proj { outline: 1px dashed #b06ce8; outline-offset: -2px; }
 #panel-forecast .cal-cell.proj.today-cell { outline: 2px dashed var(--accent); }
 #panel-forecast .cal-cell .cal-day-cals.proj-val { font-style: italic; opacity: 1; }
-.fc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .fc-top .btn { margin-left: auto; }
 .fc-select {
   background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.15);
@@ -729,6 +732,7 @@ input[type="date"] { -webkit-appearance: none; }
 <div class="panel" id="panel-forecast">
   <div class="panel-header" style="margin-bottom:6px;">Forecast</div>
   <div class="fc-top">
+    <input type="date" class="fc-select" id="forecast-start" aria-label="Forecast start date">
     <select class="fc-select" id="forecast-len" aria-label="Forecast length">
       <option value="1">1 week</option><option value="2">2 weeks</option>
       <option value="3">3 weeks</option><option value="4">4 weeks</option>
@@ -1756,10 +1760,13 @@ function forecastStatus(rec) {
   return statusFor(rec);
 }
 
-// Range: always starts on the first day of the current week (Settings
-// week start, Monday by default) and runs 1-6 weeks, or to a picked date.
+// Range: starts on a picked date (settings.forecastStart), or the first
+// day of the current week (Settings week start, Monday by default) if none
+// is picked. Runs 1-6 weeks from there, or to a picked end date.
 // Stored in settings.forecastLen ('1'..'6' or 'date') and forecastEnd.
 function forecastStart() {
+  const s = store.settings.forecastStart;
+  if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const t = todayStr();
   return addDays(t, -daysIntoWeek(t));
 }
@@ -1782,6 +1789,7 @@ function renderForecast() {
   const endDate = forecastEnd();
   const model = buildDayModel(startDate, forecastMap(), endDate);
 
+  document.getElementById('forecast-start').value = startDate;
   const len = String(store.settings.forecastLen || '2');
   const sel = document.getElementById('forecast-len');
   const endInp = document.getElementById('forecast-end');
@@ -1804,18 +1812,21 @@ function renderForecast() {
     grid.appendChild(dow);
   }
 
-  // One continuous run of whole weeks; days past a picked end date are blank.
+  // One continuous run of whole weeks. A start that isn't the week's first
+  // day gets blank cells before it; days past the end are blank too.
+  const firstCell = addDays(startDate, -daysIntoWeek(startDate));
   const lastCell = addDays(endDate, 6 - daysIntoWeek(endDate));
-  dateRange(startDate, lastCell).forEach((dateStr, i) => {
+  let shown = 0;
+  dateRange(firstCell, lastCell).forEach((dateStr) => {
     const cell = document.createElement('div');
     const rec = model[dateStr];
-    if (dateStr > endDate || !rec) {
+    if (dateStr < startDate || dateStr > endDate || !rec) {
       cell.className = 'cal-cell empty';
       grid.appendChild(cell); return;
     }
     const [, m, d] = dateStr.split('-').map(Number);
     // Month shows on the first cell and on the 1st of each month.
-    const label = (i === 0 || d === 1) ? MON[m - 1] + ' ' + d : String(d);
+    const label = (shown++ === 0 || d === 1) ? MON[m - 1] + ' ' + d : String(d);
 
     cell.className = 'cal-cell ' + forecastStatus(rec);
     if (rec.isToday) cell.classList.add('today-cell');
@@ -1846,6 +1857,11 @@ document.getElementById('forecast-len').addEventListener('change', (e) => {
   if (e.target.value === 'date' && !store.settings.forecastEnd) {
     store.settings.forecastEnd = addDays(forecastStart(), 27);
   }
+  saveStore(store); renderForecast();
+});
+document.getElementById('forecast-start').addEventListener('change', (e) => {
+  // Cleared picker goes back to the start of the current week.
+  store.settings.forecastStart = e.target.value || '';
   saveStore(store); renderForecast();
 });
 document.getElementById('forecast-end').addEventListener('change', (e) => {
