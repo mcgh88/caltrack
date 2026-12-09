@@ -84,6 +84,10 @@
                  labels follow. Target colours kept, no notes, day
                  colours, drinks or weigh-ins. Reset clears all.
                  Projections never touch other tabs; in export/import.
+     2026-12-09  Forecast: starts on this week's first day, runs 1-6
+                 weeks or to a picked date (dropdown). One continuous
+                 grid; big calories + weight, date small in the corner.
+                 Blank future days show the Default target, dimmed.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -562,6 +566,24 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .cal-cell .cal-day-cals.proj-val { font-style: italic; opacity: 1; }
 .fc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .fc-top .btn { margin-left: auto; }
+.fc-select {
+  background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 14px;
+  color-scheme: dark;
+}
+/* Forecast cells: big calories and weight, date tucked in the corner. */
+#panel-forecast .fc-grid { gap: 4px; }
+#panel-forecast .fc-grid .cal-dow { font-size: 12px; }
+#panel-forecast .fc-grid .cal-cell {
+  aspect-ratio: auto; min-height: 68px; padding: 14px 1px 5px; gap: 3px;
+}
+#panel-forecast .fc-grid .cal-day-num {
+  position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 500; opacity: 0.75;
+}
+#panel-forecast .fc-grid .cal-day-cals { font-size: 15px; font-weight: 700; opacity: 1; }
+#panel-forecast .fc-grid .cal-day-cals.dflt { font-weight: 400; opacity: 0.55; }
+#panel-forecast .fc-grid .cal-weight { position: static; font-size: 13px; font-weight: 600; }
+#panel-forecast .fc-grid .cal-weight.projected { color: rgba(78,204,163,0.8); }
 </style>
 </head>
 <body>
@@ -707,9 +729,16 @@ input[type="date"] { -webkit-appearance: none; }
 <div class="panel" id="panel-forecast">
   <div class="panel-header" style="margin-bottom:6px;">Forecast</div>
   <div class="fc-top">
-    <span style="font-family:var(--mono);font-size:12px;color:var(--text-dim);" id="forecast-range-label"></span>
+    <select class="fc-select" id="forecast-len" aria-label="Forecast length">
+      <option value="1">1 week</option><option value="2">2 weeks</option>
+      <option value="3">3 weeks</option><option value="4">4 weeks</option>
+      <option value="5">5 weeks</option><option value="6">6 weeks</option>
+      <option value="date">To date…</option>
+    </select>
+    <input type="date" class="fc-select" id="forecast-end" style="display:none;" aria-label="Forecast end date">
     <button class="btn btn-sm btn-outline" id="forecast-reset">Reset</button>
   </div>
+  <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;" id="forecast-range-label"></div>
   <div class="legend" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
     <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Under target</div>
     <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Over target</div>
@@ -1058,7 +1087,7 @@ function dateRange(start, end) {
 // proj (optional) is the Forecast tab's { date: cal } map. Only today and
 // future days read it; a projected day feeds the weight chain in place of
 // what's logged / the Default target. Every other caller passes nothing.
-function buildDayModel(reachBack, proj) {
+function buildDayModel(reachBack, proj, reachForward) {
   const today = todayStr();
   const tdee = getTDEE();
 
@@ -1066,7 +1095,8 @@ function buildDayModel(reachBack, proj) {
   const cS = calStart(), cE = calEnd();
   let displayMin = gS < cS ? gS : cS;
   if (reachBack && reachBack < displayMin) displayMin = reachBack;
-  const displayMax = gE > cE ? gE : cE;
+  let displayMax = gE > cE ? gE : cE;
+  if (reachForward && reachForward > displayMax) displayMax = reachForward;
 
   // Nearest actual weigh-in at or before displayMin; if none exists, the
   // chain simply stays empty until the first weigh-in inside the window.
@@ -1194,7 +1224,7 @@ function switchToTab(tab) {
     wp.scrollTop = wp.scrollHeight;
   }
   if (tab === 'calendar') { renderCalendar(); scrollCalendarToToday(); }
-  if (tab === 'forecast') { renderForecast(); scrollCalendarToToday('panel-forecast'); }
+  if (tab === 'forecast') renderForecast();
   if (tab === 'plan') renderPlan(false);
   if (tab === 'settings') loadSettings();
   if (tab === 'day') renderDay();
@@ -1726,72 +1756,103 @@ function forecastStatus(rec) {
   return statusFor(rec);
 }
 
+// Range: always starts on the first day of the current week (Settings
+// week start, Monday by default) and runs 1-6 weeks, or to a picked date.
+// Stored in settings.forecastLen ('1'..'6' or 'date') and forecastEnd.
+function forecastStart() {
+  const t = todayStr();
+  return addDays(t, -daysIntoWeek(t));
+}
+function forecastEnd() {
+  const start = forecastStart();
+  const len = String(store.settings.forecastLen || '2');
+  if (len === 'date') {
+    const e = store.settings.forecastEnd;
+    const minEnd = addDays(start, 6);
+    return (e && e > minEnd) ? e : minEnd;
+  }
+  const n = Math.min(6, Math.max(1, parseInt(len) || 2));
+  return addDays(start, n * 7 - 1);
+}
+
 function renderForecast() {
   const container = document.getElementById('forecast-grid');
   container.innerHTML = '';
-  const startDate = calStart();
-  const endDate = calEnd();
-  const model = buildDayModel(null, forecastMap());
+  const startDate = forecastStart();
+  const endDate = forecastEnd();
+  const model = buildDayModel(startDate, forecastMap(), endDate);
+
+  const len = String(store.settings.forecastLen || '2');
+  const sel = document.getElementById('forecast-len');
+  const endInp = document.getElementById('forecast-end');
+  sel.value = len;
+  endInp.style.display = len === 'date' ? '' : 'none';
+  endInp.min = addDays(startDate, 6);
+  if (len === 'date') endInp.value = endDate;
 
   document.getElementById('forecast-range-label').textContent =
-    formatDate(startDate) + ' → ' + formatDate(endDate);
+    formatDate(startDate) + ' \u2192 ' + formatDate(endDate);
 
-  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const ws = weekStartDay();
-  const dowLabels = Array.from({ length: 7 }, (_, i) => DAY_ABBR2[(ws + i) % 7]);
-
-  const [sY, sM] = startDate.split('-').map(Number);
-  const [eY, eM] = endDate.split('-').map(Number);
-  let cur = new Date(sY, sM - 1, 1);
-  const lastMonth = new Date(eY, eM - 1, 1);
-
-  while (cur <= lastMonth) {
-    const year = cur.getFullYear(), month = cur.getMonth();
-    const header = document.createElement('div');
-    header.className = 'cal-month-header';
-    header.textContent = monthNames[month] + ' ' + year;
-    container.appendChild(header);
-
-    const grid = document.createElement('div');
-    grid.className = 'cal-grid';
-    dowLabels.forEach(d => { const dow = document.createElement('div'); dow.className = 'cal-dow'; dow.textContent = d; grid.appendChild(dow); });
-
-    const firstDay = (new Date(year, month, 1).getDay() - ws + 7) % 7;
-    for (let i = 0; i < firstDay; i++) { const empty = document.createElement('div'); empty.className = 'cal-cell empty'; grid.appendChild(empty); }
-
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const cell = document.createElement('div');
-      const rec = model[dateStr];
-      if (dateStr < startDate || dateStr > endDate || !rec) {
-        cell.className = 'cal-cell empty';
-        grid.appendChild(cell); continue;
-      }
-
-      cell.className = 'cal-cell ' + forecastStatus(rec);
-      if (rec.isToday) cell.classList.add('today-cell');
-      if (rec.projected !== null) cell.classList.add('proj');
-
-      let html = `<span class="cal-day-num">${d}</span>`;
-      if (rec.projected !== null) {
-        html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
-      } else if (!rec.isFuture) {
-        const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : '...');
-        html += `<span class="cal-day-cals">${calText}</span>`;
-      }
-      if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
-      else if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
-      cell.innerHTML = html;
-
-      if (rec.isPast) cell.classList.add('past-only');
-      else cell.addEventListener('click', () => openProjModal(dateStr));
-      grid.appendChild(cell);
-    }
-    container.appendChild(grid);
-    cur.setMonth(cur.getMonth() + 1);
+  const grid = document.createElement('div');
+  grid.className = 'cal-grid fc-grid';
+  for (let i = 0; i < 7; i++) {
+    const dow = document.createElement('div');
+    dow.className = 'cal-dow';
+    dow.textContent = DAY_ABBR2[(ws + i) % 7];
+    grid.appendChild(dow);
   }
+
+  // One continuous run of whole weeks; days past a picked end date are blank.
+  const lastCell = addDays(endDate, 6 - daysIntoWeek(endDate));
+  dateRange(startDate, lastCell).forEach((dateStr, i) => {
+    const cell = document.createElement('div');
+    const rec = model[dateStr];
+    if (dateStr > endDate || !rec) {
+      cell.className = 'cal-cell empty';
+      grid.appendChild(cell); return;
+    }
+    const [, m, d] = dateStr.split('-').map(Number);
+    // Month shows on the first cell and on the 1st of each month.
+    const label = (i === 0 || d === 1) ? MON[m - 1] + ' ' + d : String(d);
+
+    cell.className = 'cal-cell ' + forecastStatus(rec);
+    if (rec.isToday) cell.classList.add('today-cell');
+    if (rec.projected !== null) cell.classList.add('proj');
+
+    let html = `<span class="cal-day-num">${label}</span>`;
+    if (rec.projected !== null) {
+      html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
+    } else if (rec.isFuture) {
+      html += `<span class="cal-day-cals dflt">${rec.target}</span>`;
+    } else {
+      const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : '...');
+      html += `<span class="cal-day-cals">${calText}</span>`;
+    }
+    if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
+    else if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
+    cell.innerHTML = html;
+
+    if (rec.isPast) cell.classList.add('past-only');
+    else cell.addEventListener('click', () => openProjModal(dateStr));
+    grid.appendChild(cell);
+  });
+  container.appendChild(grid);
 }
+
+document.getElementById('forecast-len').addEventListener('change', (e) => {
+  store.settings.forecastLen = e.target.value;
+  if (e.target.value === 'date' && !store.settings.forecastEnd) {
+    store.settings.forecastEnd = addDays(forecastStart(), 27);
+  }
+  saveStore(store); renderForecast();
+});
+document.getElementById('forecast-end').addEventListener('change', (e) => {
+  if (!e.target.value) return;
+  store.settings.forecastEnd = e.target.value;
+  saveStore(store); renderForecast();
+});
 
 let projModalDate = null;
 function openProjModal(dateStr) {
