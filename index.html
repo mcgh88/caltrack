@@ -94,6 +94,8 @@
      2026-12-09  Forecast goal dates: switch in the day popup (any
                  number of them). Gold frame, star, weight in a gold
                  pill. Reset leaves them; in export/import.
+     2026-12-09  Forecast: past days plain grey (no target colours);
+                 goal dates blue instead of gold.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -567,6 +569,8 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .panel-header { color: #c9b8f0; }
 #panel-forecast .cal-cell.future { background: rgba(255,255,255,0.07); color: var(--text-dim); }
 #panel-forecast .cal-cell.past-only { cursor: default; }
+/* Past days: plain grey, no good/bad colouring. */
+#panel-forecast .cal-cell.fc-past { background: rgba(255,255,255,0.04); color: var(--text-dim); }
 #panel-forecast .cal-cell.proj { outline: 1px dashed #b06ce8; outline-offset: -2px; }
 #panel-forecast .cal-cell.proj.today-cell { outline: 2px dashed var(--accent); }
 #panel-forecast .cal-cell .cal-day-cals.proj-val { font-style: italic; opacity: 1; }
@@ -590,17 +594,18 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .fc-grid .cal-day-cals.dflt { font-weight: 400; opacity: 0.55; }
 #panel-forecast .fc-grid .cal-weight { position: static; font-size: 13px; font-weight: 600; }
 #panel-forecast .fc-grid .cal-weight.projected { color: rgba(78,204,163,0.8); }
-/* Goal dates: solid gold frame, star, and the weight in a gold pill. */
+/* Goal dates: blue (red/yellow/green already mean good/bad), solid frame,
+   star, and the weight in a blue pill. */
 #panel-forecast .fc-grid .cal-cell.goal {
-  outline: 3px solid #ffd34d; outline-offset: -3px;
-  box-shadow: 0 0 12px rgba(255,211,77,0.55);
+  outline: 3px solid #3d9bff; outline-offset: -3px;
+  box-shadow: 0 0 12px rgba(61,155,255,0.6);
 }
 #panel-forecast .fc-grid .cal-cell.goal::after {
   content: '\2605'; position: absolute; top: 1px; right: 4px;
-  font-size: 13px; color: #ffd34d; line-height: 1.2;
+  font-size: 13px; color: #3d9bff; line-height: 1.2;
 }
 #panel-forecast .fc-grid .cal-cell.goal .cal-weight {
-  background: #ffd34d; color: #1a1a2e; border-radius: 5px;
+  background: #3d9bff; color: #fff; border-radius: 5px;
   padding: 1px 3px; font-size: 14px; font-weight: 800;
 }
 </style>
@@ -763,7 +768,6 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Under target</div>
     <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Over target</div>
     <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Over TDEE</div>
-    <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Unlogged</div>
   </div>
   <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories (dashed); days left blank use Default.</div>
   <div id="forecast-grid"></div>
@@ -912,7 +916,7 @@ input[type="date"] { -webkit-appearance: none; }
     </div>
     <div class="modal-subtitle" id="proj-modal-hint" style="margin:-10px 0 14px;font-size:11px;"></div>
     <div class="setting-row" style="margin:0 0 18px;">
-      <label for="proj-modal-goal" style="color:#ffd34d;font-weight:600;">&#9733; Goal date</label>
+      <label for="proj-modal-goal" style="color:#3d9bff;font-weight:600;">&#9733; Goal date</label>
       <span class="switch"><input type="checkbox" id="proj-modal-goal"><span class="track"></span></span>
     </div>
     <div class="modal-buttons">
@@ -1774,9 +1778,10 @@ function forecastMap() {
   return store.forecast;
 }
 
-// Colour by target, same rule as Calendar, applied to projected days too.
-// A future day with no projection stays plain.
+// Colour by target, same rule as Calendar, for today and projected days.
+// Past days and unprojected future days stay plain.
 function forecastStatus(rec) {
+  if (rec.isPast) return 'fc-past';
   if (rec.projected !== null) {
     if (rec.projected <= rec.target) return 'good';
     if (rec.projected <= getTDEE()) return 'warn';
