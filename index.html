@@ -76,6 +76,14 @@
                  Cal/day, month totals 1st to 1st); Settings weekly goal
                  removed, Week goal starts at 2.5. Calendar, Graph and
                  Week always use Default; notes say so.
+     2026-12-09  Settings // tabs: switch per tab to hide it from the
+                 bar and swiping (Settings always shown).
+     2026-12-09  Forecast tab: stripped what-if calendar on a lighter
+                 purple page. Past = logged; tap today/future to set
+                 projected cal (dashed), blank days use Default; weight
+                 labels follow. Target colours kept, no notes, day
+                 colours, drinks or weigh-ins. Reset clears all.
+                 Projections never touch other tabs; in export/import.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -542,6 +550,18 @@ input[type="date"] { -webkit-appearance: none; }
 }
 .swatch.none.selected { border-color: var(--text); color: var(--text); }
 .color-hint { font-family: var(--mono); font-size: 10px; color: var(--text-faint); margin: -14px 0 18px; }
+
+/* Forecast: a what-if copy of the calendar. Lighter, purple-tinted page so
+   it never reads as the real one; projected days get a dashed outline. */
+#panel-forecast { background: #2a2548; }
+#panel-forecast .panel-header { color: #c9b8f0; }
+#panel-forecast .cal-cell.future { background: rgba(255,255,255,0.07); color: var(--text-dim); }
+#panel-forecast .cal-cell.past-only { cursor: default; }
+#panel-forecast .cal-cell.proj { outline: 1px dashed #b06ce8; outline-offset: -2px; }
+#panel-forecast .cal-cell.proj.today-cell { outline: 2px dashed var(--accent); }
+#panel-forecast .cal-cell .cal-day-cals.proj-val { font-style: italic; opacity: 1; }
+.fc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fc-top .btn { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -555,6 +575,10 @@ input[type="date"] { -webkit-appearance: none; }
   <button class="tab-btn" data-tab="calendar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="6" y="13" width="3" height="3" rx="0.5"/><rect x="10.5" y="13" width="3" height="3" rx="0.5"/><rect x="15" y="13" width="3" height="3" rx="0.5"/></svg>
     Calendar
+  </button>
+  <button class="tab-btn" data-tab="forecast">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" stroke-dasharray="3 2"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="7,18 11,14 13,16 17,12"/></svg>
+    Forecast
   </button>
   <button class="tab-btn" data-tab="graph">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -679,6 +703,23 @@ input[type="date"] { -webkit-appearance: none; }
   <div id="calendar-grid"></div>
 </div>
 
+<!-- FORECAST PANEL (what-if calendar; nothing here touches real data) -->
+<div class="panel" id="panel-forecast">
+  <div class="panel-header" style="margin-bottom:6px;">Forecast</div>
+  <div class="fc-top">
+    <span style="font-family:var(--mono);font-size:12px;color:var(--text-dim);" id="forecast-range-label"></span>
+    <button class="btn btn-sm btn-outline" id="forecast-reset">Reset</button>
+  </div>
+  <div class="legend" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Under target</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Over target</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Over TDEE</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Unlogged</div>
+  </div>
+  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories (dashed); days left blank use Default.</div>
+  <div id="forecast-grid"></div>
+</div>
+
 <!-- SETTINGS PANEL -->
 <div class="panel" id="panel-settings">
   <div class="panel-header">Settings</div>
@@ -706,6 +747,11 @@ input[type="date"] { -webkit-appearance: none; }
       <select id="set-week-start"></select>
     </div>
     <div class="set-note">Re-slices the calendar grid and every weekly row, including past weeks. Weekend targets stay on Sat/Sun.</div>
+  </div>
+  <div class="setting-group">
+    <h3>// tabs</h3>
+    <div id="tab-toggles"></div>
+    <div class="set-note">Hidden tabs drop off the bar and out of swiping. Settings always stays.</div>
   </div>
   <div class="setting-group">
     <h3>// graph</h3>
@@ -802,6 +848,24 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="modal-subtitle" style="margin:4px 0 16px;font-size:11px;">This day only, Today tab only. Calendar, Graph and Week use Default.</div>
     <div class="modal-buttons">
       <button class="btn btn-outline" id="left-modal-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORECAST MODAL (projected calories for one day, Forecast tab only) -->
+<div class="modal-overlay" id="proj-modal">
+  <div class="modal">
+    <div class="modal-title">Projected</div>
+    <div class="modal-subtitle" id="proj-modal-date"></div>
+    <div class="modal-input-wrap">
+      <input type="number" id="proj-modal-input" inputmode="numeric" placeholder="cal">
+      <span class="weight-unit">cal</span>
+    </div>
+    <div class="modal-subtitle" id="proj-modal-hint" style="margin:-10px 0 18px;font-size:11px;"></div>
+    <div class="modal-buttons">
+      <button class="btn btn-outline" id="proj-modal-cancel">Cancel</button>
+      <button class="btn btn-danger btn-sm" id="proj-modal-clear" style="display:none;">Clear</button>
+      <button class="btn btn-green" id="proj-modal-save">Save</button>
     </div>
   </div>
 </div>
@@ -991,7 +1055,10 @@ function dateRange(start, end) {
 // disturb any existing value — an actual weigh-in overwrites the running
 // weight, so the chain re-converges at the old start no matter what is added
 // in front of it.
-function buildDayModel(reachBack) {
+// proj (optional) is the Forecast tab's { date: cal } map. Only today and
+// future days read it; a projected day feeds the weight chain in place of
+// what's logged / the Default target. Every other caller passes nothing.
+function buildDayModel(reachBack, proj) {
   const today = todayStr();
   const tdee = getTDEE();
 
@@ -1024,6 +1091,7 @@ function buildDayModel(reachBack) {
     const logged = !!(day && day.foods && day.foods.length > 0);
     const eaten = logged ? dayTotal(day) : null;
     const target = getTargetForDate(d);
+    const projected = (proj && !isPast && typeof proj[d] === 'number') ? proj[d] : null;
 
     let weight = null;
     if (usedWeight(day)) {
@@ -1036,7 +1104,7 @@ function buildDayModel(reachBack) {
 
     model[d] = {
       date: d, isPast, isToday, isFuture,
-      logged, eaten, target,
+      logged, eaten, target, projected,
       penalty: isPast && !logged,
       weight,
       // Informational weigh-in: shown on the calendar only, never used.
@@ -1046,7 +1114,8 @@ function buildDayModel(reachBack) {
 
     // Seed for tomorrow. An unlogged past day is assumed to be maintenance,
     // so the weight chain holds flat rather than drifting.
-    if (isFuture) prevEaten = target;
+    if (projected !== null) prevEaten = projected;
+    else if (isFuture) prevEaten = target;
     else if (logged) prevEaten = eaten;
     else if (isToday) prevEaten = target;
     else prevEaten = tdee;
@@ -1083,7 +1152,24 @@ let currentDate = todayStr();
 // ============================================================
 // TAB NAVIGATION
 // ============================================================
-const tabOrder = ['day', 'calendar', 'graph', 'weekly', 'plan', 'settings'];
+const tabOrder = ['day', 'calendar', 'forecast', 'graph', 'weekly', 'plan', 'settings'];
+// Tabs that can be switched off in Settings // tabs. Settings never can.
+const TAB_LABELS = { day: 'Today', calendar: 'Calendar', forecast: 'Forecast', graph: 'Graph', weekly: 'Week', plan: 'Goal' };
+
+function hiddenTabs() {
+  const h = store.settings.hiddenTabs;
+  return Array.isArray(h) ? h.filter(t => t !== 'settings') : [];
+}
+function visibleTabs() {
+  const h = hiddenTabs();
+  return tabOrder.filter(t => !h.includes(t));
+}
+function applyTabVisibility() {
+  const h = hiddenTabs();
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.style.display = h.includes(btn.dataset.tab) ? 'none' : '';
+  });
+}
 
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -1108,6 +1194,7 @@ function switchToTab(tab) {
     wp.scrollTop = wp.scrollHeight;
   }
   if (tab === 'calendar') { renderCalendar(); scrollCalendarToToday(); }
+  if (tab === 'forecast') { renderForecast(); scrollCalendarToToday('panel-forecast'); }
   if (tab === 'plan') renderPlan(false);
   if (tab === 'settings') loadSettings();
   if (tab === 'day') renderDay();
@@ -1131,9 +1218,13 @@ function goToDay(dateStr) {
     const dy = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
       const currentTab = document.querySelector('.tab-btn.active').dataset.tab;
-      const idx = tabOrder.indexOf(currentTab);
-      if (dx < 0 && idx < tabOrder.length - 1) switchToTab(tabOrder[idx + 1]);
-      if (dx > 0 && idx > 0) switchToTab(tabOrder[idx - 1]);
+      const order = visibleTabs();
+      const idx = order.indexOf(currentTab);
+      // idx is -1 if the open panel's tab is hidden (a calendar tap into
+      // Today with Today off); swiping then just goes to the first tab.
+      if (idx < 0) { switchToTab(order[0]); return; }
+      if (dx < 0 && idx < order.length - 1) switchToTab(order[idx + 1]);
+      if (dx > 0 && idx > 0) switchToTab(order[idx - 1]);
     }
   }, { passive: true });
 })();
@@ -1512,8 +1603,8 @@ function attachCellGestures(cell, dateStr) {
 
 // Opening the Cal tab lands on the month holding today. Only done on tab
 // open, not on every re-render, so saving a weight doesn't jump the view.
-function scrollCalendarToToday() {
-  const panel = document.getElementById('panel-calendar');
+function scrollCalendarToToday(panelId) {
+  const panel = document.getElementById(panelId || 'panel-calendar');
   const cell = panel.querySelector('.cal-cell.today-cell');
   if (!cell) { panel.scrollTop = 0; return; }
   const grid = cell.closest('.cal-grid');
@@ -1610,6 +1701,146 @@ function renderCalendar() {
     container.appendChild(grid);
   });
 }
+
+// ============================================================
+// FORECAST — what-if calendar
+// ============================================================
+// Same grid and weight labels as Calendar, nothing else: no notes, colours,
+// drinks or weigh-ins. Past days show what was logged. Today and future days
+// take a projected calorie number (store.forecast[date]); blank days use the
+// Default target. Projections only feed this tab's weight chain; Calendar,
+// Graph, Week and Goal never read them. Reset clears them all.
+function forecastMap() {
+  if (!store.forecast || typeof store.forecast !== 'object') store.forecast = {};
+  return store.forecast;
+}
+
+// Colour by target, same rule as Calendar, applied to projected days too.
+// A future day with no projection stays plain.
+function forecastStatus(rec) {
+  if (rec.projected !== null) {
+    if (rec.projected <= rec.target) return 'good';
+    if (rec.projected <= getTDEE()) return 'warn';
+    return 'bad';
+  }
+  return statusFor(rec);
+}
+
+function renderForecast() {
+  const container = document.getElementById('forecast-grid');
+  container.innerHTML = '';
+  const startDate = calStart();
+  const endDate = calEnd();
+  const model = buildDayModel(null, forecastMap());
+
+  document.getElementById('forecast-range-label').textContent =
+    formatDate(startDate) + ' → ' + formatDate(endDate);
+
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const ws = weekStartDay();
+  const dowLabels = Array.from({ length: 7 }, (_, i) => DAY_ABBR2[(ws + i) % 7]);
+
+  const [sY, sM] = startDate.split('-').map(Number);
+  const [eY, eM] = endDate.split('-').map(Number);
+  let cur = new Date(sY, sM - 1, 1);
+  const lastMonth = new Date(eY, eM - 1, 1);
+
+  while (cur <= lastMonth) {
+    const year = cur.getFullYear(), month = cur.getMonth();
+    const header = document.createElement('div');
+    header.className = 'cal-month-header';
+    header.textContent = monthNames[month] + ' ' + year;
+    container.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'cal-grid';
+    dowLabels.forEach(d => { const dow = document.createElement('div'); dow.className = 'cal-dow'; dow.textContent = d; grid.appendChild(dow); });
+
+    const firstDay = (new Date(year, month, 1).getDay() - ws + 7) % 7;
+    for (let i = 0; i < firstDay; i++) { const empty = document.createElement('div'); empty.className = 'cal-cell empty'; grid.appendChild(empty); }
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const cell = document.createElement('div');
+      const rec = model[dateStr];
+      if (dateStr < startDate || dateStr > endDate || !rec) {
+        cell.className = 'cal-cell empty';
+        grid.appendChild(cell); continue;
+      }
+
+      cell.className = 'cal-cell ' + forecastStatus(rec);
+      if (rec.isToday) cell.classList.add('today-cell');
+      if (rec.projected !== null) cell.classList.add('proj');
+
+      let html = `<span class="cal-day-num">${d}</span>`;
+      if (rec.projected !== null) {
+        html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
+      } else if (!rec.isFuture) {
+        const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : '...');
+        html += `<span class="cal-day-cals">${calText}</span>`;
+      }
+      if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
+      else if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
+      cell.innerHTML = html;
+
+      if (rec.isPast) cell.classList.add('past-only');
+      else cell.addEventListener('click', () => openProjModal(dateStr));
+      grid.appendChild(cell);
+    }
+    container.appendChild(grid);
+    cur.setMonth(cur.getMonth() + 1);
+  }
+}
+
+let projModalDate = null;
+function openProjModal(dateStr) {
+  projModalDate = dateStr;
+  const v = forecastMap()[dateStr];
+  const has = typeof v === 'number';
+  const day = store.days[dateStr];
+  const logged = day && day.foods && day.foods.length ? dayTotal(day) : null;
+  document.getElementById('proj-modal-date').textContent = formatDate(dateStr);
+  const inp = document.getElementById('proj-modal-input');
+  inp.value = has ? v : '';
+  inp.placeholder = String(getTargetForDate(dateStr));
+  document.getElementById('proj-modal-hint').textContent =
+    'Default ' + getTargetForDate(dateStr).toLocaleString()
+    + (logged !== null ? ' · logged so far ' + logged.toLocaleString() : '');
+  document.getElementById('proj-modal-clear').style.display = has ? 'block' : 'none';
+  document.getElementById('proj-modal').classList.add('show');
+  setTimeout(() => inp.focus(), 100);
+}
+function closeProjModal() {
+  document.getElementById('proj-modal').classList.remove('show');
+  projModalDate = null;
+}
+document.getElementById('proj-modal-save').addEventListener('click', () => {
+  if (!projModalDate) return;
+  const v = parseInt(document.getElementById('proj-modal-input').value);
+  const map = forecastMap();
+  if (v >= 0) map[projModalDate] = v; else delete map[projModalDate];
+  saveStore(store); closeProjModal(); renderForecast();
+});
+document.getElementById('proj-modal-clear').addEventListener('click', () => {
+  if (!projModalDate) return;
+  delete forecastMap()[projModalDate];
+  saveStore(store); closeProjModal(); renderForecast();
+});
+document.getElementById('proj-modal-cancel').addEventListener('click', closeProjModal);
+document.getElementById('proj-modal').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('proj-modal')) closeProjModal();
+});
+document.getElementById('proj-modal-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('proj-modal-save').click();
+  if (e.key === 'Escape') closeProjModal();
+});
+document.getElementById('forecast-reset').addEventListener('click', () => {
+  if (!Object.keys(forecastMap()).length) { showToast('Nothing to reset'); return; }
+  if (!confirm('Clear all projected calories?')) return;
+  store.forecast = {};
+  saveStore(store); renderForecast(); showToast('Forecast reset');
+});
 
 // ============================================================
 // GRAPHS
@@ -2492,8 +2723,30 @@ function loadSettings() {
   document.getElementById('set-cal-start').value = calStart();
   document.getElementById('set-cal-weeks').value = calWeeks();
   document.getElementById('set-show-calchart').checked = s.showCalChart !== false;
+  renderTabToggles();
   updateWeeklyProjection();
   suppressAutosave = false;
+}
+
+// Settings // tabs: one switch per tab (on = shown). Saves on flip.
+function renderTabToggles() {
+  const wrap = document.getElementById('tab-toggles');
+  const h = hiddenTabs();
+  wrap.innerHTML = '';
+  Object.keys(TAB_LABELS).forEach(tab => {
+    const row = document.createElement('div');
+    row.className = 'setting-row';
+    row.innerHTML = `<label>${TAB_LABELS[tab]}</label>`
+      + `<span class="switch"><input type="checkbox"${h.includes(tab) ? '' : ' checked'}><span class="track"></span></span>`;
+    row.querySelector('input').addEventListener('change', (e) => {
+      const set = new Set(hiddenTabs());
+      if (e.target.checked) set.delete(tab); else set.add(tab);
+      store.settings.hiddenTabs = tabOrder.filter(t => set.has(t));
+      saveStore(store); applyTabVisibility();
+      showToast(TAB_LABELS[tab] + (e.target.checked ? ' shown' : ' hidden'));
+    });
+    wrap.appendChild(row);
+  });
 }
 
 function clampWeeks(v, fallback) {
@@ -2557,7 +2810,7 @@ function updateWeeklyProjection() {
 
 // Export / Import / Clear
 document.getElementById('export-btn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ settings: store.settings, days: store.days }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ settings: store.settings, days: store.days, forecast: forecastMap() }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = 'caltrack_export.json'; a.click();
   URL.revokeObjectURL(url); showToast('Data exported');
@@ -2573,8 +2826,9 @@ document.getElementById('import-file').addEventListener('change', (e) => {
       let didImport = false;
       if (imported.days) { Object.assign(store.days, imported.days); didImport = true; }
       if (imported.settings) { store.settings = Object.assign({}, store.settings, imported.settings); didImport = true; }
+      if (imported.forecast && typeof imported.forecast === 'object') { Object.assign(forecastMap(), imported.forecast); didImport = true; }
       if (didImport) {
-        saveStore(store);
+        saveStore(store); applyTabVisibility();
         showToast(imported.settings ? 'Data & settings imported' : 'Day data imported');
         renderDay(); loadSettings();
       } else {
@@ -2587,7 +2841,7 @@ document.getElementById('import-file').addEventListener('change', (e) => {
 
 document.getElementById('clear-btn').addEventListener('click', () => {
   if (confirm('Delete ALL data? This cannot be undone.')) {
-    store = defaultStore(); saveStore(store); showToast('All data cleared'); renderDay(); loadSettings();
+    store = defaultStore(); saveStore(store); showToast('All data cleared'); applyTabVisibility(); renderDay(); loadSettings();
   }
 });
 
@@ -2603,7 +2857,9 @@ function showToast(msg) {
 // ============================================================
 // INIT
 // ============================================================
-renderDay();
+applyTabVisibility();
+// Open on Today, or the first tab still shown if Today is switched off.
+switchToTab(visibleTabs().includes('day') ? 'day' : visibleTabs()[0]);
 document.getElementById('toggle-week-today').checked = weekTodayActual;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
