@@ -99,6 +99,11 @@
      2026-12-09  sw.js restored (had been emptied by accident): offline
                  cache, network first with no-cache revalidation, update
                  check on open/foreground, so pushes show up promptly.
+     2026-12-09  Forecast: length in days (1-42, or to a date, capped
+                 at 42). No target colours; only projected days are
+                 marked (purple), goal dates stay blue, today white.
+     2026-12-09  Calendar long-press: "Reset note & colour" button,
+                 clears both straight away, weight untouched.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -574,8 +579,18 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .cal-cell.past-only { cursor: default; }
 /* Past days: plain grey, no good/bad colouring. */
 #panel-forecast .cal-cell.fc-past { background: rgba(255,255,255,0.04); color: var(--text-dim); }
-#panel-forecast .cal-cell.proj { outline: 1px dashed #b06ce8; outline-offset: -2px; }
-#panel-forecast .cal-cell.proj.today-cell { outline: 2px dashed var(--accent); }
+/* No good/bad colouring here. Only your own projected days are marked:
+   purple fill and frame. Today gets a plain white frame. */
+#panel-forecast .cal-cell.fc-plain { background: rgba(255,255,255,0.07); color: var(--text-dim); }
+#panel-forecast .cal-cell.fc-proj {
+  background: rgba(176,108,232,0.28); color: #e3ccff;
+  outline: 2px solid #b06ce8; outline-offset: -2px;
+}
+#panel-forecast .cal-cell.today-cell { outline: 2px solid #fff; outline-offset: -2px; }
+#panel-forecast .cal-cell.fc-proj.today-cell { outline: 2px solid #fff; }
+#panel-forecast .fc-grid .cal-weight,
+#panel-forecast .fc-grid .cal-weight.projected,
+#panel-forecast .fc-grid .cal-weight.calculated { color: var(--text); }
 #panel-forecast .cal-cell .cal-day-cals.proj-val { font-style: italic; opacity: 1; }
 .fc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .fc-top .btn { margin-left: auto; }
@@ -596,7 +611,6 @@ input[type="date"] { -webkit-appearance: none; }
 #panel-forecast .fc-grid .cal-day-cals { font-size: 15px; font-weight: 700; opacity: 1; }
 #panel-forecast .fc-grid .cal-day-cals.dflt { font-weight: 400; opacity: 0.55; }
 #panel-forecast .fc-grid .cal-weight { position: static; font-size: 13px; font-weight: 600; }
-#panel-forecast .fc-grid .cal-weight.projected { color: rgba(78,204,163,0.8); }
 /* Goal dates: blue (red/yellow/green already mean good/bad), solid frame,
    star, and the weight in a blue pill. */
 #panel-forecast .fc-grid .cal-cell.goal {
@@ -758,9 +772,7 @@ input[type="date"] { -webkit-appearance: none; }
   <div class="fc-top">
     <input type="date" class="fc-select" id="forecast-start" aria-label="Forecast start date">
     <select class="fc-select" id="forecast-len" aria-label="Forecast length">
-      <option value="1">1 week</option><option value="2">2 weeks</option>
-      <option value="3">3 weeks</option><option value="4">4 weeks</option>
-      <option value="5">5 weeks</option><option value="6">6 weeks</option>
+      <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option><option value="8">8 days</option><option value="9">9 days</option><option value="10">10 days</option><option value="11">11 days</option><option value="12">12 days</option><option value="13">13 days</option><option value="14">14 days</option><option value="15">15 days</option><option value="16">16 days</option><option value="17">17 days</option><option value="18">18 days</option><option value="19">19 days</option><option value="20">20 days</option><option value="21">21 days</option><option value="22">22 days</option><option value="23">23 days</option><option value="24">24 days</option><option value="25">25 days</option><option value="26">26 days</option><option value="27">27 days</option><option value="28">28 days</option><option value="29">29 days</option><option value="30">30 days</option><option value="31">31 days</option><option value="32">32 days</option><option value="33">33 days</option><option value="34">34 days</option><option value="35">35 days</option><option value="36">36 days</option><option value="37">37 days</option><option value="38">38 days</option><option value="39">39 days</option><option value="40">40 days</option><option value="41">41 days</option><option value="42">42 days</option>
       <option value="date">To date…</option>
     </select>
     <input type="date" class="fc-select" id="forecast-end" style="display:none;" aria-label="Forecast end date">
@@ -768,11 +780,10 @@ input[type="date"] { -webkit-appearance: none; }
   </div>
   <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;" id="forecast-range-label"></div>
   <div class="legend" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
-    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Under target</div>
-    <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Over target</div>
-    <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Over TDEE</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#b06ce8"></div> Your projected cals</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3d9bff"></div> &#9733; Goal date</div>
   </div>
-  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories (dashed); days left blank use Default.</div>
+  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed).</div>
   <div id="forecast-grid"></div>
 </div>
 
@@ -867,6 +878,7 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="modal-section-label">Day colour</div>
     <div class="swatch-row" id="weight-modal-swatches"></div>
     <div class="color-hint" id="weight-modal-color-hint">Shows on future days only.</div>
+    <button class="btn btn-sm btn-outline" id="weight-modal-reset-nc" style="display:none;margin:-8px 0 16px;width:100%;">Reset note &amp; colour</button>
     <div class="modal-buttons">
       <button class="btn btn-outline" id="weight-modal-cancel">Cancel</button>
       <button class="btn btn-danger btn-sm" id="weight-modal-clear" style="display:none;">Clear</button>
@@ -1543,6 +1555,13 @@ function renderSwatches() {
   });
 }
 
+// "Reset note & colour" shows only when the day has either saved.
+function updateResetNC() {
+  const day = weightModalDate && store.days[weightModalDate];
+  document.getElementById('weight-modal-reset-nc').style.display =
+    (day && (day.note || day.color)) ? 'block' : 'none';
+}
+
 function openWeightModal(dateStr) {
   weightModalDate = dateStr;
   const day = store.days[dateStr];
@@ -1550,6 +1569,7 @@ function openWeightModal(dateStr) {
   pendingColor = (day && day.color) || null;
   renderNotePreview();
   renderSwatches();
+  updateResetNC();
   document.getElementById('weight-modal-color-hint').textContent = dateStr > todayStr()
     ? 'Shows on future days only.'
     : 'Past days and today keep calorie shading; colour is kept but not shown.';
@@ -1591,6 +1611,17 @@ document.getElementById('weight-modal-clear').addEventListener('click', () => {
 });
 
 document.getElementById('weight-modal-cancel').addEventListener('click', closeWeightModal);
+
+// Clears this day's note and colour right away (weight is left alone) and
+// keeps the popup open.
+document.getElementById('weight-modal-reset-nc').addEventListener('click', () => {
+  if (!weightModalDate) return;
+  const day = store.days[weightModalDate];
+  if (day) { delete day.note; delete day.color; }
+  pendingNote = ''; pendingColor = null;
+  saveStore(store); renderNotePreview(); renderSwatches(); updateResetNC(); renderCalendar();
+  showToast('Note & colour reset');
+});
 
 // Note popup: edits pendingNote only; the weight popup's Save commits it.
 function openNoteModal() {
@@ -1781,22 +1812,29 @@ function forecastMap() {
   return store.forecast;
 }
 
-// Colour by target, same rule as Calendar, for today and projected days.
-// Past days and unprojected future days stay plain.
+// No target colouring: past days grey, other days plain, and only days
+// with your own projected calories get the purple marker.
 function forecastStatus(rec) {
+  if (rec.projected !== null) return 'fc-proj';
   if (rec.isPast) return 'fc-past';
-  if (rec.projected !== null) {
-    if (rec.projected <= rec.target) return 'good';
-    if (rec.projected <= getTDEE()) return 'warn';
-    return 'bad';
-  }
-  return statusFor(rec);
+  return 'fc-plain';
 }
 
 // Range: starts on a picked date (settings.forecastStart), or the first
 // day of the current week (Settings week start, Monday by default) if none
-// is picked. Runs 1-6 weeks from there, or to a picked end date.
-// Stored in settings.forecastLen ('1'..'6' or 'date') and forecastEnd.
+// is picked. Runs 1-42 days from there, or to a picked end date (also
+// capped at 42 days). Stored in settings.forecastDays ('1'..'42' or
+// 'date') and forecastEnd; an older forecastLen in weeks is converted.
+const FC_MAX_DAYS = 42;
+function forecastDaysSetting() {
+  const st = store.settings;
+  if (st.forecastDays === undefined && st.forecastLen !== undefined) {
+    st.forecastDays = st.forecastLen === 'date' ? 'date' : String((parseInt(st.forecastLen) || 2) * 7);
+  }
+  const v = String(st.forecastDays || '14');
+  if (v === 'date') return v;
+  return String(Math.min(FC_MAX_DAYS, Math.max(1, parseInt(v) || 14)));
+}
 function forecastStart() {
   const s = store.settings.forecastStart;
   if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -1805,14 +1843,14 @@ function forecastStart() {
 }
 function forecastEnd() {
   const start = forecastStart();
-  const len = String(store.settings.forecastLen || '2');
+  const len = forecastDaysSetting();
+  const maxEnd = addDays(start, FC_MAX_DAYS - 1);
   if (len === 'date') {
     const e = store.settings.forecastEnd;
-    const minEnd = addDays(start, 6);
-    return (e && e > minEnd) ? e : minEnd;
+    if (!e || e < start) return start;
+    return e > maxEnd ? maxEnd : e;
   }
-  const n = Math.min(6, Math.max(1, parseInt(len) || 2));
-  return addDays(start, n * 7 - 1);
+  return addDays(start, parseInt(len) - 1);
 }
 
 function renderForecast() {
@@ -1823,12 +1861,13 @@ function renderForecast() {
   const model = buildDayModel(startDate, forecastMap(), endDate);
 
   document.getElementById('forecast-start').value = startDate;
-  const len = String(store.settings.forecastLen || '2');
+  const len = forecastDaysSetting();
   const sel = document.getElementById('forecast-len');
   const endInp = document.getElementById('forecast-end');
   sel.value = len;
   endInp.style.display = len === 'date' ? '' : 'none';
-  endInp.min = addDays(startDate, 6);
+  endInp.min = startDate;
+  endInp.max = addDays(startDate, FC_MAX_DAYS - 1);
   if (len === 'date') endInp.value = endDate;
 
   document.getElementById('forecast-range-label').textContent =
@@ -1863,7 +1902,6 @@ function renderForecast() {
 
     cell.className = 'cal-cell ' + forecastStatus(rec);
     if (rec.isToday) cell.classList.add('today-cell');
-    if (rec.projected !== null) cell.classList.add('proj');
     if (forecastGoals()[dateStr]) cell.classList.add('goal');
 
     let html = `<span class="cal-day-num">${label}</span>`;
@@ -1887,7 +1925,7 @@ function renderForecast() {
 }
 
 document.getElementById('forecast-len').addEventListener('change', (e) => {
-  store.settings.forecastLen = e.target.value;
+  store.settings.forecastDays = e.target.value;
   if (e.target.value === 'date' && !store.settings.forecastEnd) {
     store.settings.forecastEnd = addDays(forecastStart(), 27);
   }
