@@ -1907,10 +1907,12 @@ function renderForecast() {
     let html = `<span class="cal-day-num">${label}</span>`;
     if (rec.projected !== null) {
       html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
-    } else if (rec.isFuture) {
+    } else if (rec.isFuture || (rec.isToday && !rec.logged)) {
+      // Today with nothing logged yet is forecast at the Default target,
+      // so show it the same dimmed way as a blank future day.
       html += `<span class="cal-day-cals dflt">${rec.target}</span>`;
     } else {
-      const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : '...');
+      const calText = rec.penalty ? '!' : rec.eaten;
       html += `<span class="cal-day-cals">${calText}</span>`;
     }
     if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
