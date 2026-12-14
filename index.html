@@ -779,11 +779,17 @@ input[type="date"] { -webkit-appearance: none; }
     <button class="btn btn-sm btn-outline" id="forecast-reset">Reset</button>
   </div>
   <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;" id="forecast-range-label"></div>
+  <div class="wk-controls" style="margin-bottom:10px;">
+    <label class="proj-toggle" style="margin-left:0;">
+      <span class="lbl">Count today as logged</span>
+      <span class="switch"><input type="checkbox" id="toggle-fc-today"><span class="track"></span></span>
+    </label>
+  </div>
   <div class="legend" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
     <div class="legend-item"><div class="legend-dot" style="background:#b06ce8"></div> Your projected cals</div>
     <div class="legend-item"><div class="legend-dot" style="background:#3d9bff"></div> &#9733; Goal date</div>
   </div>
-  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed).</div>
+  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed). Today uses Default too unless the switch is on.</div>
   <div id="forecast-grid"></div>
 </div>
 
@@ -1130,7 +1136,9 @@ function dateRange(start, end) {
 // proj (optional) is the Forecast tab's { date: cal } map. Only today and
 // future days read it; a projected day feeds the weight chain in place of
 // what's logged / the Default target. Every other caller passes nothing.
-function buildDayModel(reachBack, proj, reachForward) {
+// todayAtTarget (Forecast only): today feeds the chain at its Default target
+// even if food is logged, like a blank future day.
+function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
   const today = todayStr();
   const tdee = getTDEE();
 
@@ -1189,6 +1197,7 @@ function buildDayModel(reachBack, proj, reachForward) {
     // so the weight chain holds flat rather than drifting.
     if (projected !== null) prevEaten = projected;
     else if (isFuture) prevEaten = target;
+    else if (isToday && todayAtTarget) prevEaten = target;
     else if (logged) prevEaten = eaten;
     else if (isToday) prevEaten = target;
     else prevEaten = tdee;
@@ -1858,7 +1867,9 @@ function renderForecast() {
   container.innerHTML = '';
   const startDate = forecastStart();
   const endDate = forecastEnd();
-  const model = buildDayModel(startDate, forecastMap(), endDate);
+  const todayActual = store.settings.forecastTodayActual === true;
+  document.getElementById('toggle-fc-today').checked = todayActual;
+  const model = buildDayModel(startDate, forecastMap(), endDate, !todayActual);
 
   document.getElementById('forecast-start').value = startDate;
   const len = forecastDaysSetting();
@@ -1907,9 +1918,9 @@ function renderForecast() {
     let html = `<span class="cal-day-num">${label}</span>`;
     if (rec.projected !== null) {
       html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
-    } else if (rec.isFuture || (rec.isToday && !rec.logged)) {
-      // Today with nothing logged yet is forecast at the Default target,
-      // so show it the same dimmed way as a blank future day.
+    } else if (rec.isFuture || (rec.isToday && !(todayActual && rec.logged))) {
+      // Today counts at the Default target, shown dimmed like a blank future
+      // day, unless "Count today as logged" is on and food has been logged.
       html += `<span class="cal-day-cals dflt">${rec.target}</span>`;
     } else {
       const calText = rec.penalty ? '!' : rec.eaten;
@@ -2534,6 +2545,12 @@ function renderWeekly() {
   if (anyMonth) notes += '<div class="wk-note">Month total: 1st to 1st.</div>';
   noteEl.innerHTML = notes;
 }
+
+document.getElementById('toggle-fc-today').addEventListener('change', (e) => {
+  store.settings.forecastTodayActual = e.target.checked;
+  saveStore(store);
+  renderForecast();
+});
 
 document.getElementById('toggle-week-today').addEventListener('change', (e) => {
   weekTodayActual = e.target.checked;
