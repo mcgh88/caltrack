@@ -789,7 +789,7 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="legend-item"><div class="legend-dot" style="background:#b06ce8"></div> Your projected cals</div>
     <div class="legend-item"><div class="legend-dot" style="background:#3d9bff"></div> &#9733; Goal date</div>
   </div>
-  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed). Today works the same way unless the switch is on, which uses what you've logged today instead.</div>
+  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed). Today works the same way unless the switch is on, which uses what you've logged today instead (0 if nothing yet).</div>
   <div id="forecast-grid"></div>
 </div>
 
@@ -1138,7 +1138,7 @@ function dateRange(start, end) {
 // what's logged / the Default target. Every other caller passes nothing.
 // todayAtTarget (Forecast only): today is treated like a future day, so it
 // uses its projection or the Default target even if food is logged. When
-// false, food logged today wins over both.
+// false, what's logged today (0 if nothing) wins over both.
 function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
   const today = todayStr();
   const tdee = getTDEE();
@@ -1173,9 +1173,9 @@ function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
     const logged = !!(day && day.foods && day.foods.length > 0);
     const eaten = logged ? dayTotal(day) : null;
     const target = getTargetForDate(d);
-    // Forecast with "Count today as logged" on: food logged today beats a
-    // projection typed for today.
-    const todayUsesActual = !!proj && isToday && !todayAtTarget && logged;
+    // Forecast with "Count today as logged" on: today counts at what's
+    // logged so far (0 if nothing yet, as on Week), beating any projection.
+    const todayUsesActual = !!proj && isToday && !todayAtTarget;
     const projected = (proj && !isPast && !todayUsesActual && typeof proj[d] === 'number') ? proj[d] : null;
 
     let weight = null;
@@ -1203,6 +1203,7 @@ function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
     else if (isFuture) prevEaten = target;
     else if (isToday && todayAtTarget) prevEaten = target;
     else if (logged) prevEaten = eaten;
+    else if (todayUsesActual) prevEaten = 0;
     else if (isToday) prevEaten = target;
     else prevEaten = tdee;
   });
@@ -1922,12 +1923,12 @@ function renderForecast() {
     let html = `<span class="cal-day-num">${label}</span>`;
     if (rec.projected !== null) {
       html += `<span class="cal-day-cals proj-val">${rec.projected}</span>`;
-    } else if (rec.isFuture || (rec.isToday && !(todayActual && rec.logged))) {
+    } else if (rec.isFuture || (rec.isToday && !todayActual)) {
       // Today counts at the Default target, shown dimmed like a blank future
-      // day, unless "Count today as logged" is on and food has been logged.
+      // day, unless "Count today as logged" is on.
       html += `<span class="cal-day-cals dflt">${rec.target}</span>`;
     } else {
-      const calText = rec.penalty ? '!' : rec.eaten;
+      const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : 0);
       html += `<span class="cal-day-cals">${calText}</span>`;
     }
     if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
