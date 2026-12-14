@@ -789,7 +789,7 @@ input[type="date"] { -webkit-appearance: none; }
     <div class="legend-item"><div class="legend-dot" style="background:#b06ce8"></div> Your projected cals</div>
     <div class="legend-item"><div class="legend-dot" style="background:#3d9bff"></div> &#9733; Goal date</div>
   </div>
-  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed). Today uses Default too unless the switch is on.</div>
+  <div class="set-note" style="margin:-2px 0 10px;">Past days are what you logged. Tap today or a future day to set projected calories; days left blank use Default (dimmed). Today works the same way unless the switch is on, which uses what you've logged today instead.</div>
   <div id="forecast-grid"></div>
 </div>
 
@@ -1136,8 +1136,9 @@ function dateRange(start, end) {
 // proj (optional) is the Forecast tab's { date: cal } map. Only today and
 // future days read it; a projected day feeds the weight chain in place of
 // what's logged / the Default target. Every other caller passes nothing.
-// todayAtTarget (Forecast only): today feeds the chain at its Default target
-// even if food is logged, like a blank future day.
+// todayAtTarget (Forecast only): today is treated like a future day, so it
+// uses its projection or the Default target even if food is logged. When
+// false, food logged today wins over both.
 function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
   const today = todayStr();
   const tdee = getTDEE();
@@ -1172,7 +1173,10 @@ function buildDayModel(reachBack, proj, reachForward, todayAtTarget) {
     const logged = !!(day && day.foods && day.foods.length > 0);
     const eaten = logged ? dayTotal(day) : null;
     const target = getTargetForDate(d);
-    const projected = (proj && !isPast && typeof proj[d] === 'number') ? proj[d] : null;
+    // Forecast with "Count today as logged" on: food logged today beats a
+    // projection typed for today.
+    const todayUsesActual = !!proj && isToday && !todayAtTarget && logged;
+    const projected = (proj && !isPast && !todayUsesActual && typeof proj[d] === 'number') ? proj[d] : null;
 
     let weight = null;
     if (usedWeight(day)) {
