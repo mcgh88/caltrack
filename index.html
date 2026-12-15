@@ -124,6 +124,12 @@
      2026-12-15  Running: Split is Flat target / Flat reduction;
                  Proportional dropped (a saved Proportional becomes
                  Flat reduction).
+     2026-12-15  Running: "Cap RT target at Default target" switch
+                 (testCap, default off). No day left goes above its
+                 Settings Default; extra past the caps is dropped.
+                 Big line labels say RT target. New "Rest of week"
+                 line: targets for the days after today (moves with
+                 what's logged when Count today as logged is on).
      =========================================================== -->
 <html lang="en">
 <head>
@@ -478,6 +484,7 @@ input[type="date"] { -webkit-appearance: none; }
 .ts-today .sched.ahead { color: var(--green); }
 .ts-today .sched.behind { color: var(--yellow); }
 .ts-today .dim { font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+.ts-today .rest { font-size: 13px; color: var(--text); margin-bottom: 6px; }
 .ts-sw { margin: 0 0 12px; }
 .ts-table td.ts-neg { color: var(--green); }
 .ts-table td.ts-pos { color: var(--yellow); }
@@ -812,13 +819,19 @@ input[type="date"] { -webkit-appearance: none; }
   </div>
   <div class="wk-controls ts-sw">
     <label class="proj-toggle" style="margin-left:0;">
+      <span class="lbl">Cap RT target at Default target</span>
+      <span class="switch"><input type="checkbox" id="toggle-test-cap"><span class="track"></span></span>
+    </label>
+  </div>
+  <div class="wk-controls ts-sw">
+    <label class="proj-toggle" style="margin-left:0;">
       <span class="lbl">Show the math</span>
       <span class="switch"><input type="checkbox" id="toggle-test-math"><span class="track"></span></span>
     </label>
   </div>
   <div id="test-math" style="display:none;">
     <div id="test-table"></div>
-    <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the RT weekly loss picked above. Past days are what you logged (unlogged counts as TDEE). The total over or under is shared by the days left, and each day's share gives its RT target. Count today as logged off: today counts at its RT target, which can't go below what you've already eaten. On: everything counts today at exactly what you've logged so far (0 if nothing), and the days after today make up the rest. Ahead / behind schedule is the week so far, today counted the same way, against each day's budget. Your RT target matches your Default target when you've hit every Default target so far this week and RT weekly loss is on Default. Flat target: what's left of the week's budget split evenly, so every day left gets one number. Flat reduction: every day keeps its normal budget, moved down (or up, if you're ahead) by the same amount.</div>
+    <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the RT weekly loss picked above. Past days are what you logged (unlogged counts as TDEE). The total over or under is shared by the days left, and each day's share gives its RT target. Today's RT target is set by the days before today and doesn't move with what you eat today. Count today as logged off: today counts at its RT target (or what you've eaten, if that's more). On: everything counts today at exactly what you've logged so far (0 if nothing), and the days after today make up the rest. Rest of week: the RT targets for the days after today, which change with what you log when Count today as logged is on. Ahead / behind schedule is the week so far, today counted the same way, against each day's budget. Your RT target matches your Default target when you've hit every Default target so far this week and RT weekly loss is on Default. Flat target: what's left of the week's budget split evenly, so every day left gets one number. Flat reduction: every day keeps its normal budget, moved down (or up, if you're ahead) by the same amount. Cap RT target at Default target: no day's RT target goes above its Default target from Settings, so being ahead doesn't raise the days left; anything over the cap moves to days still under theirs.</div>
   </div>
 </div>
 
@@ -2936,22 +2949,26 @@ function testDefaultLoss(start) {
 // false (every day at its floor) when even the floors don't fit.
 function testSpread(left, pool, mode) {
   const r10 = (n) => Math.round(n / 10) * 10;
+  left.forEach(x => { if (x.ceil === undefined) x.ceil = Infinity; });
   const floorSum = left.reduce((s, x) => s + x.floor, 0);
   if (pool < floorSum) { left.forEach(x => { x.adj = x.floor; }); return false; }
-  const fixed = new Set();
+  // Capped (Cap RT target at Default target): when even the caps can't use
+  // the whole pool, every day sits at its cap and the extra is dropped.
+  if (pool >= left.reduce((s, x) => s + x.ceil, 0)) { left.forEach(x => { x.adj = x.ceil; }); return true; }
+  const pin = new Map();
   for (let guard = 0; guard <= left.length; guard++) {
-    const free = left.filter(x => !fixed.has(x));
-    const rem = pool - left.filter(x => fixed.has(x)).reduce((s, x) => s + x.floor, 0);
+    const free = left.filter(x => !pin.has(x));
+    let rem = pool; pin.forEach(v => { rem -= v; });
     const fb = free.reduce((s, x) => s + x.budget, 0);
     free.forEach(x => {
       if (mode === 'same') x.raw = rem / free.length;
       else x.raw = x.budget - (fb - rem) / free.length;
     });
-    const low = free.filter(x => x.raw < x.floor);
-    if (!low.length) break;
-    low.forEach(x => { fixed.add(x); x.raw = x.floor; });
+    const out = free.filter(x => x.raw < x.floor || x.raw > x.ceil);
+    if (!out.length) break;
+    out.forEach(x => { x.raw = x.raw < x.floor ? x.floor : x.ceil; pin.set(x, x.raw); });
   }
-  left.forEach(x => { x.adj = Math.max(x.floor, r10(x.raw)); });
+  left.forEach(x => { x.adj = Math.min(x.ceil, Math.max(x.floor, r10(x.raw))); });
   return true;
 }
 
@@ -2962,6 +2979,8 @@ function renderTest() {
   document.getElementById('test-split').value = mode;
   const todayActual = store.settings.testTodayActual === true;
   const showMath = store.settings.testShowMath === true;
+  const capOn = store.settings.testCap === true;
+  document.getElementById('toggle-test-cap').checked = capOn;
   document.getElementById('toggle-test-today').checked = todayActual;
   document.getElementById('toggle-test-math').checked = showMath;
   document.getElementById('test-math').style.display = showMath ? '' : 'none';
@@ -2989,43 +3008,56 @@ function renderTest() {
     const isToday = d === today;
     const eaten = logged ? dayTotal(day) : (d < today ? tdee : 0);
     return { d, budget: Math.max(0, getTargetForDate(d) + shift), past: d < today, isToday,
-             logged, eaten, floor: isToday ? eaten : 0 };
+             logged, eaten, floor: 0, ceil: capOn ? getTargetForDate(d) : Infinity };
   });
   const t = days.find(x => x.isToday);
   const before = days.filter(x => x.past);
   const balBefore = before.reduce((s, x) => s + (x.eaten - x.budget), 0);
 
-  // Today's RT target: today shares the balance with the days left.
+  // Today's RT target: today shares the balance with the days left. Fixed
+  // for the day: what's eaten today never moves it, so going over shows.
   const offLeft = days.filter(x => !x.past);
   const offDoable = testSpread(offLeft, offLeft.reduce((s, x) => s + x.budget, 0) - balBefore, mode);
   const rt = t ? t.adj : 0;
 
-  // What the rest of the tab uses. With "Count today as logged" on, today
-  // counts at exactly what's logged (0 if nothing) and the days after it
-  // make up the rest.
-  let counted = before, left = offLeft, doable = offDoable;
-  if (todayActual && t) {
-    counted = before.concat([t]);
-    left = days.filter(x => x.d > today);
-    const bal = counted.reduce((s, x) => s + (x.eaten - x.budget), 0);
-    doable = !left.length || testSpread(left, left.reduce((s, x) => s + x.budget, 0) - bal, mode);
-  }
+  // What today counts as for everything else. Count today as logged on:
+  // exactly what's logged (0 if nothing). Off: its RT target, or what's
+  // eaten if that's already more. The days after today make up the rest.
+  if (t) t.counted = todayActual ? t.eaten : Math.max(rt, t.eaten);
+  const counted = t ? before.concat([t]) : before;
+  const cnt = (x) => (x.isToday ? x.counted : x.eaten);
+  const left = days.filter(x => x.d > today);
+  const pool = left.reduce((s, x) => s + x.budget, 0) - counted.reduce((s, x) => s + (cnt(x) - x.budget), 0);
+  const doable = !left.length || testSpread(left, pool, mode);
   left.forEach(x => { x.change = x.adj - x.budget; });
-  const pool = left.reduce((s, x) => s + x.budget, 0) - counted.reduce((s, x) => s + (x.eaten - x.budget), 0);
-  const floorSum = left.reduce((s, x) => s + x.floor, 0);
+  const floorSum = 0;
 
   const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmtCal(Math.abs(n));
   let html = '';
   if (t) {
-    const todayCount = todayActual ? t.eaten : rt;
-    const sched = Math.round(balBefore + todayCount - t.budget);   // + = behind
+    const todayCount = todayActual ? t.eaten : rt;   // left side of the big line
+    const sched = Math.round(balBefore + t.counted - t.budget);   // + = behind
     const schedTxt = sched > 0 ? fmtCal(sched) + ' behind schedule'
       : sched < 0 ? fmtCal(-sched) + ' ahead of schedule' : 'On schedule';
     const chg = Math.round(rt - t.budget);
+    // Rest of week: targets for the days after today, which move with what's
+    // logged when Count today as logged is on. One number if they match,
+    // else weekdays · weekend, else the average.
+    const after = days.filter(x => x.d > today);
+    const uniq = (a) => [...new Set(a.map(x => x.adj))];
+    const isWe = (x) => { const g = parseDate(x.d).getDay(); return g === 0 || g === 6; };
+    let restTxt = '';
+    if (after.length) {
+      const all = uniq(after), wd = uniq(after.filter(x => !isWe(x))), we = uniq(after.filter(x => isWe(x)));
+      if (all.length === 1) restTxt = 'Rest of week: ' + fmtCal(all[0]) + '/day';
+      else if (wd.length === 1 && we.length === 1) restTxt = 'Rest of week: ' + fmtCal(wd[0]) + ' weekdays · ' + fmtCal(we[0]) + ' weekend';
+      else restTxt = 'Rest of week: ' + fmtCal(r10(after.reduce((s, x) => s + x.adj, 0) / after.length)) + '/day avg';
+    }
     html += '<div class="ts-today">'
-      + '<div class="lbl">Today · ' + (todayActual ? 'actual / target' : 'target / target') + '</div>'
+      + '<div class="lbl">Today · ' + (todayActual ? 'actual / RT target' : 'target / RT target') + '</div>'
       + '<div class="big">' + fmtCal(todayCount) + '<span class="sl">/</span>' + fmtCal(rt) + '</div>'
       + '<div class="sched ' + (sched > 0 ? 'behind' : sched < 0 ? 'ahead' : '') + '">' + schedTxt + '</div>'
+      + (restTxt ? '<div class="rest">' + restTxt + '</div>' : '')
       + '<div class="dim">normally ' + fmtCal(r10(t.budget))
       + (chg ? ' · ' + sign(chg) + (chg < 0 ? ' to catch up' : offDoable ? ' spare' : '') : '') + '</div>'
       + '<div class="dim">eaten ' + fmtCal(t.eaten) + ' · '
@@ -3033,11 +3065,10 @@ function renderTest() {
       + '</div>';
   }
   if (!doable && left.length) {
-    const weekEaten = counted.reduce((s, x) => s + x.eaten, 0) + floorSum;
+    const weekEaten = counted.reduce((s, x) => s + cnt(x), 0) + floorSum;
     const bestLoss = (7 * tdee - weekEaten) / 3500;
-    const todayFloor = !todayActual && t && t.eaten;
     html += '<div class="goal-opt" style="margin-bottom:14px;"><b class="goal-head no" style="font-size:12px;">Not doable</b>'
-      + 'Even at 0 for the rest of the week' + (todayFloor ? ' (today at the ' + fmtCal(t.eaten) + ' eaten)' : '')
+      + 'Even at 0 after today' + (t ? ' (today at ' + fmtCal(t.counted) + ')' : '')
       + ', you’d be ' + fmtCal(floorSum - pool) + ' over. Best this week: '
       + (bestLoss >= 0 ? bestLoss.toFixed(2) + ' lbs lost' : (-bestLoss).toFixed(2) + ' lbs gained')
       + ', against a goal of ' + loss.toFixed(2) + '.</div>';
@@ -3047,10 +3078,10 @@ function renderTest() {
   document.getElementById('test-table').innerHTML = '<table class="wk-table ts-table">'
     + '<tr><th>Day</th><th>Budget</th><th>Eaten / new</th><th>±</th></tr>'
     + days.map(x => {
-        const done = counted.includes(x);
-        const diff = Math.round(done ? x.eaten - x.budget : x.change);
+        const done = x.past || (x.isToday && todayActual);
+        const diff = Math.round(counted.includes(x) ? cnt(x) - x.budget : x.change);
         const cls = diff > 0 ? 'ts-pos' : diff < 0 ? 'ts-neg' : '';
-        const mid = done ? (x.logged || x.isToday ? fmtCal(x.eaten) : fmtCal(x.eaten) + '*') : fmtCal(x.adj);
+        const mid = x.isToday ? fmtCal(x.counted) : done ? (x.logged ? fmtCal(x.eaten) : fmtCal(x.eaten) + '*') : fmtCal(x.adj);
         return '<tr class="' + (done ? 'ts-past' : '') + (x.isToday ? ' is-current' : '') + '">'
           + '<td>' + (x.isToday ? 'Today' : dayTag(x.d)) + '</td>'
           + '<td>' + fmtCal(r10(x.budget)) + '</td>'
@@ -3075,6 +3106,12 @@ document.getElementById('test-split').addEventListener('change', (e) => {
 
 document.getElementById('toggle-test-today').addEventListener('change', (e) => {
   store.settings.testTodayActual = e.target.checked;
+  saveStore(store);
+  renderTest();
+});
+
+document.getElementById('toggle-test-cap').addEventListener('change', (e) => {
+  store.settings.testCap = e.target.checked;
   saveStore(store);
   renderTest();
 });
