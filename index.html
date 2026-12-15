@@ -3039,7 +3039,6 @@ function renderTest() {
     const sched = Math.round(balBefore + t.counted - t.budget);   // + = behind
     const schedTxt = sched > 0 ? fmtCal(sched) + ' behind schedule'
       : sched < 0 ? fmtCal(-sched) + ' ahead of schedule' : 'On schedule';
-    const chg = Math.round(rt - t.budget);
     // Rest of week: targets for the days after today, which move with what's
     // logged when Count today as logged is on. One number if they match,
     // else weekdays · weekend, else the average.
@@ -3058,10 +3057,6 @@ function renderTest() {
       + '<div class="big">' + fmtCal(todayCount) + '<span class="sl">/</span>' + fmtCal(rt) + '</div>'
       + '<div class="sched ' + (sched > 0 ? 'behind' : sched < 0 ? 'ahead' : '') + '">' + schedTxt + '</div>'
       + (restTxt ? '<div class="rest">' + restTxt + '</div>' : '')
-      + '<div class="dim">normally ' + fmtCal(r10(t.budget))
-      + (chg ? ' · ' + sign(chg) + (chg < 0 ? ' to catch up' : offDoable ? ' spare' : '') : '') + '</div>'
-      + '<div class="dim">eaten ' + fmtCal(t.eaten) + ' · '
-      + (rt - t.eaten >= 0 ? fmtCal(rt - t.eaten) + ' left' : fmtCal(t.eaten - rt) + ' over') + '</div>'
       + '</div>';
   }
   if (!doable && left.length) {
