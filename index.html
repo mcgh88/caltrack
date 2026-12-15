@@ -121,6 +121,9 @@
                  a dropdown; loss picker is "RT weekly loss". Show the
                  math switch (default off) hides table and notes.
                  Saves testSplit, testLoss, testTodayActual, testShowMath.
+     2026-12-15  Running: Split is Flat target / Flat reduction;
+                 Proportional dropped (a saved Proportional becomes
+                 Flat reduction).
      =========================================================== -->
 <html lang="en">
 <head>
@@ -797,9 +800,8 @@ input[type="date"] { -webkit-appearance: none; }
   <div class="setting-row" style="margin:0 0 14px;">
     <label>Split</label>
     <select id="test-split">
-      <option value="equal">Equal cut</option>
-      <option value="prop">Proportional</option>
-      <option value="same">Same each day</option>
+      <option value="same">Flat target</option>
+      <option value="equal">Flat reduction</option>
     </select>
   </div>
   <div class="wk-controls ts-sw">
@@ -816,7 +818,7 @@ input[type="date"] { -webkit-appearance: none; }
   </div>
   <div id="test-math" style="display:none;">
     <div id="test-table"></div>
-    <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the RT weekly loss picked above. Past days are what you logged (unlogged counts as TDEE). The total over or under is shared by the days left, and each day's share gives its RT target. Count today as logged off: today counts at its RT target, which can't go below what you've already eaten. On: everything counts today at exactly what you've logged so far (0 if nothing), and the days after today make up the rest. Ahead / behind schedule is the week so far, today counted the same way, against each day's budget. Your RT target matches your Default target when you've hit every Default target so far this week and RT weekly loss is on Default. Equal cut: the same amount off each day's target. Proportional: more off bigger days. Same each day: what's left of the week's budget split evenly, so every day left gets one number.</div>
+    <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the RT weekly loss picked above. Past days are what you logged (unlogged counts as TDEE). The total over or under is shared by the days left, and each day's share gives its RT target. Count today as logged off: today counts at its RT target, which can't go below what you've already eaten. On: everything counts today at exactly what you've logged so far (0 if nothing), and the days after today make up the rest. Ahead / behind schedule is the week so far, today counted the same way, against each day's budget. Your RT target matches your Default target when you've hit every Default target so far this week and RT weekly loss is on Default. Flat target: what's left of the week's budget split evenly, so every day left gets one number. Flat reduction: every day keeps its normal budget, moved down (or up, if you're ahead) by the same amount.</div>
   </div>
 </div>
 
@@ -2916,9 +2918,8 @@ document.getElementById('plan-reset').addEventListener('click', () => renderPlan
 // weekday/weekend shape stays. Days before today add up to a balance: eaten
 // minus budget (unlogged past days count as TDEE, as elsewhere). That
 // balance is shared by today and the days left:
-//   equal — the same amount off each day's budget
-//   prop  — in proportion to each day's budget
-//   same  — what's left of the week's budget split into one even number
+//   equal — Flat reduction: the same amount off (or on) each day's budget
+//   same  — Flat target: what's left of the week's budget split evenly
 // Floors: today can't go below what's already eaten, other days below 0.
 // A day that hits its floor stays there and the rest take up the slack.
 // If even every floor isn't enough, it says Not doable and what the week
@@ -2944,7 +2945,6 @@ function testSpread(left, pool, mode) {
     const fb = free.reduce((s, x) => s + x.budget, 0);
     free.forEach(x => {
       if (mode === 'same') x.raw = rem / free.length;
-      else if (mode === 'prop') x.raw = fb > 0 ? x.budget * rem / fb : rem / free.length;
       else x.raw = x.budget - (fb - rem) / free.length;
     });
     const low = free.filter(x => x.raw < x.floor);
@@ -2958,7 +2958,7 @@ function testSpread(left, pool, mode) {
 function renderTest() {
   const today = todayStr();
   const tdee = getTDEE();
-  const mode = ['equal', 'prop', 'same'].includes(store.settings.testSplit) ? store.settings.testSplit : 'equal';
+  const mode = ['equal', 'same'].includes(store.settings.testSplit) ? store.settings.testSplit : 'equal';
   document.getElementById('test-split').value = mode;
   const todayActual = store.settings.testTodayActual === true;
   const showMath = store.settings.testShowMath === true;
