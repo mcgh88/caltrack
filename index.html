@@ -112,6 +112,15 @@
                  from Settings targets) shifts every day's budget
                  evenly. Today floors at what's eaten; Not doable when
                  even 0 can't get there. Saves only mode and loss.
+     2026-12-15  Test tab renamed Running ("Running tab (RT)"). Big
+                 centred line: today's actual / RT target (Count today
+                 as logged on) or target / target (off), with "X ahead
+                 / behind schedule" under it. Count today as logged
+                 switch: everything counts today at what's logged (0
+                 if none) and the days after make up the rest. Split is
+                 a dropdown; loss picker is "RT weekly loss". Show the
+                 math switch (default off) hides table and notes.
+                 Saves testSplit, testLoss, testTodayActual, testShowMath.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -458,16 +467,15 @@ input[type="date"] { -webkit-appearance: none; }
 .scn-past { opacity: 0.4; }
 .scn-tag { flex: 0 0 62px; font-family: var(--mono); font-size: 10px; color: var(--text-dim); white-space: nowrap; }
 .scn-past select, .scn-past .scn-day { pointer-events: none; }
-.ts-status { font-family: var(--mono); font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
-.ts-status.over { color: var(--yellow); }
-.ts-status.under { color: var(--green); }
-.ts-seg { display: flex; margin: 12px 0 14px; border: 1px solid var(--text-faint); border-radius: 8px; overflow: hidden; }
-.ts-seg button { flex: 1; padding: 9px 4px; border: none; background: none; color: var(--text-dim); font-family: var(--mono); font-size: 12px; cursor: pointer; }
-.ts-seg button + button { border-left: 1px solid var(--text-faint); }
-.ts-seg button.on { background: rgba(78,204,163,0.18); color: var(--text); font-weight: 600; }
-.ts-today { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-family: var(--mono); }
-.ts-today .big { font-size: 28px; font-weight: 700; color: var(--text); }
+.ts-today { background: var(--bg); border-radius: 12px; padding: 22px 14px 18px; margin: 14px 0; font-family: var(--mono); text-align: center; }
+.ts-today .lbl { font-size: 13px; color: var(--text-dim); letter-spacing: 0.04em; }
+.ts-today .big { font-size: 44px; font-weight: 700; color: var(--text); line-height: 1.15; margin: 6px 0 4px; white-space: nowrap; }
+.ts-today .big .sl { color: var(--text-dim); font-weight: 400; padding: 0 4px; }
+.ts-today .sched { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.ts-today .sched.ahead { color: var(--green); }
+.ts-today .sched.behind { color: var(--yellow); }
 .ts-today .dim { font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+.ts-sw { margin: 0 0 12px; }
 .ts-table td.ts-neg { color: var(--green); }
 .ts-table td.ts-pos { color: var(--yellow); }
 .ts-table tr.ts-past td { opacity: 0.55; }
@@ -678,7 +686,7 @@ input[type="date"] { -webkit-appearance: none; }
   </button>
   <button class="tab-btn" data-tab="test">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="8,8 4,12 8,16"/><polyline points="16,8 20,12 16,16"/></svg>
-    Test
+    Running
   </button>
   <button class="tab-btn" data-tab="settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -776,23 +784,40 @@ input[type="date"] { -webkit-appearance: none; }
   </div>
 </div>
 
-<!-- TEST PANEL (week budget balance; display only) -->
+<!-- RUNNING TAB PANEL (week budget balance; display only). Ids keep the
+     old "test" names so saved settings carry over. -->
 <div class="panel" id="panel-test">
-  <div class="panel-header" style="margin-bottom:4px;">Test</div>
+  <div class="panel-header" style="margin-bottom:4px;">Running tab (RT)</div>
   <div class="modal-subtitle" id="test-sub"></div>
-  <div class="ts-status" id="test-status"></div>
-  <div class="setting-row" style="margin:12px 0 0;">
-    <label>Week loss (lbs)</label>
+  <div id="test-today"></div>
+  <div class="setting-row" style="margin:0;">
+    <label>RT weekly loss (lbs)</label>
     <select id="test-loss"></select>
   </div>
-  <div class="ts-seg" id="test-seg">
-    <button data-mode="equal">Equal cut</button>
-    <button data-mode="prop">Proportional</button>
-    <button data-mode="same">Same each day</button>
+  <div class="setting-row" style="margin:0 0 14px;">
+    <label>Split</label>
+    <select id="test-split">
+      <option value="equal">Equal cut</option>
+      <option value="prop">Proportional</option>
+      <option value="same">Same each day</option>
+    </select>
   </div>
-  <div id="test-today"></div>
-  <div id="test-table"></div>
-  <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the loss picked above. Past days are what you logged (unlogged counts as TDEE). Today can't go below what you've already eaten. The total over or under is shared by today and the days left. Equal cut: the same amount off each day's target. Proportional: more off bigger days. Same each day: what's left of the week's budget split evenly, so every day left gets one number.</div>
+  <div class="wk-controls ts-sw">
+    <label class="proj-toggle" style="margin-left:0;">
+      <span class="lbl">Count today as logged</span>
+      <span class="switch"><input type="checkbox" id="toggle-test-today"><span class="track"></span></span>
+    </label>
+  </div>
+  <div class="wk-controls ts-sw">
+    <label class="proj-toggle" style="margin-left:0;">
+      <span class="lbl">Show the math</span>
+      <span class="switch"><input type="checkbox" id="toggle-test-math"><span class="track"></span></span>
+    </label>
+  </div>
+  <div id="test-math" style="display:none;">
+    <div id="test-table"></div>
+    <div class="set-note" style="margin-top:10px;">Budgets start from the Default weekday/weekend targets, moved evenly across the week to match the RT weekly loss picked above. Past days are what you logged (unlogged counts as TDEE). The total over or under is shared by the days left, and each day's share gives its RT target. Count today as logged off: today counts at its RT target, which can't go below what you've already eaten. On: everything counts today at exactly what you've logged so far (0 if nothing), and the days after today make up the rest. Ahead / behind schedule is the week so far, today counted the same way, against each day's budget. Your RT target matches your Default target when you've hit every Default target so far this week and RT weekly loss is on Default. Equal cut: the same amount off each day's target. Proportional: more off bigger days. Same each day: what's left of the week's budget split evenly, so every day left gets one number.</div>
+  </div>
 </div>
 
 <!-- CALENDAR PANEL -->
@@ -1285,7 +1310,7 @@ let currentDate = todayStr();
 // ============================================================
 const tabOrder = ['day', 'calendar', 'forecast', 'graph', 'weekly', 'plan', 'test', 'settings'];
 // Tabs that can be switched off in Settings // tabs. Settings never can.
-const TAB_LABELS = { day: 'Today', calendar: 'Calendar', forecast: 'Forecast', graph: 'Graph', weekly: 'Week', plan: 'Goal', test: 'Test' };
+const TAB_LABELS = { day: 'Today', calendar: 'Calendar', forecast: 'Forecast', graph: 'Graph', weekly: 'Week', plan: 'Goal', test: 'Running' };
 
 function hiddenTabs() {
   const h = store.settings.hiddenTabs;
@@ -2905,11 +2930,41 @@ function testDefaultLoss(start) {
   return dateRange(start, addDays(start, 6)).reduce((s, d) => s + (tdee - getTargetForDate(d)), 0) / 3500;
 }
 
+// Spread what the days in `left` may still have (pool) by mode, pinning any
+// day that falls under its floor and re-spreading. Sets x.adj; returns
+// false (every day at its floor) when even the floors don't fit.
+function testSpread(left, pool, mode) {
+  const r10 = (n) => Math.round(n / 10) * 10;
+  const floorSum = left.reduce((s, x) => s + x.floor, 0);
+  if (pool < floorSum) { left.forEach(x => { x.adj = x.floor; }); return false; }
+  const fixed = new Set();
+  for (let guard = 0; guard <= left.length; guard++) {
+    const free = left.filter(x => !fixed.has(x));
+    const rem = pool - left.filter(x => fixed.has(x)).reduce((s, x) => s + x.floor, 0);
+    const fb = free.reduce((s, x) => s + x.budget, 0);
+    free.forEach(x => {
+      if (mode === 'same') x.raw = rem / free.length;
+      else if (mode === 'prop') x.raw = fb > 0 ? x.budget * rem / fb : rem / free.length;
+      else x.raw = x.budget - (fb - rem) / free.length;
+    });
+    const low = free.filter(x => x.raw < x.floor);
+    if (!low.length) break;
+    low.forEach(x => { fixed.add(x); x.raw = x.floor; });
+  }
+  left.forEach(x => { x.adj = Math.max(x.floor, r10(x.raw)); });
+  return true;
+}
+
 function renderTest() {
   const today = todayStr();
   const tdee = getTDEE();
   const mode = ['equal', 'prop', 'same'].includes(store.settings.testSplit) ? store.settings.testSplit : 'equal';
-  document.querySelectorAll('#test-seg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  document.getElementById('test-split').value = mode;
+  const todayActual = store.settings.testTodayActual === true;
+  const showMath = store.settings.testShowMath === true;
+  document.getElementById('toggle-test-today').checked = todayActual;
+  document.getElementById('toggle-test-math').checked = showMath;
+  document.getElementById('test-math').style.display = showMath ? '' : 'none';
 
   const start = addDays(today, -daysIntoWeek(today));
   const end = addDays(start, 6);
@@ -2936,80 +2991,74 @@ function renderTest() {
     return { d, budget: Math.max(0, getTargetForDate(d) + shift), past: d < today, isToday,
              logged, eaten, floor: isToday ? eaten : 0 };
   });
+  const t = days.find(x => x.isToday);
+  const before = days.filter(x => x.past);
+  const balBefore = before.reduce((s, x) => s + (x.eaten - x.budget), 0);
 
-  const past = days.filter(x => x.past);
-  const left = days.filter(x => !x.past);
-  const balance = past.reduce((s, x) => s + (x.eaten - x.budget), 0);
-  const leftBudget = left.reduce((s, x) => s + x.budget, 0);
-  const floorSum = left.reduce((s, x) => s + x.floor, 0);
-  const pool = leftBudget - balance;            // calories the days left may still have
-  const doable = pool >= floorSum;
+  // Today's RT target: today shares the balance with the days left.
+  const offLeft = days.filter(x => !x.past);
+  const offDoable = testSpread(offLeft, offLeft.reduce((s, x) => s + x.budget, 0) - balBefore, mode);
+  const rt = t ? t.adj : 0;
 
-  if (!doable) {
-    left.forEach(x => { x.adj = x.floor; });
-  } else {
-    // Spread, pinning any day that falls under its floor and re-spreading.
-    const fixed = new Set();
-    for (let guard = 0; guard <= left.length; guard++) {
-      const free = left.filter(x => !fixed.has(x));
-      const rem = pool - left.filter(x => fixed.has(x)).reduce((s, x) => s + x.floor, 0);
-      const fb = free.reduce((s, x) => s + x.budget, 0);
-      free.forEach(x => {
-        if (mode === 'same') x.raw = rem / free.length;
-        else if (mode === 'prop') x.raw = fb > 0 ? x.budget * rem / fb : rem / free.length;
-        else x.raw = x.budget - (fb - rem) / free.length;
-      });
-      const low = free.filter(x => x.raw < x.floor);
-      if (!low.length) break;
-      low.forEach(x => { fixed.add(x); x.raw = x.floor; });
-    }
-    left.forEach(x => { x.adj = Math.max(x.floor, r10(x.raw)); });
+  // What the rest of the tab uses. With "Count today as logged" on, today
+  // counts at exactly what's logged (0 if nothing) and the days after it
+  // make up the rest.
+  let counted = before, left = offLeft, doable = offDoable;
+  if (todayActual && t) {
+    counted = before.concat([t]);
+    left = days.filter(x => x.d > today);
+    const bal = counted.reduce((s, x) => s + (x.eaten - x.budget), 0);
+    doable = !left.length || testSpread(left, left.reduce((s, x) => s + x.budget, 0) - bal, mode);
   }
   left.forEach(x => { x.change = x.adj - x.budget; });
+  const pool = left.reduce((s, x) => s + x.budget, 0) - counted.reduce((s, x) => s + (x.eaten - x.budget), 0);
+  const floorSum = left.reduce((s, x) => s + x.floor, 0);
 
-  const st = document.getElementById('test-status');
-  const bal = Math.round(balance);
-  st.className = 'ts-status ' + (bal > 0 ? 'over' : bal < 0 ? 'under' : '');
-  st.textContent = bal > 0 ? 'Over by ' + fmtCal(bal) : bal < 0 ? 'Under by ' + fmtCal(-bal) : 'On budget';
-
-  const t = left.find(x => x.isToday);
   const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmtCal(Math.abs(n));
   let html = '';
-  if (!doable) {
-    const weekEaten = past.reduce((s, x) => s + x.eaten, 0) + floorSum;
+  if (t) {
+    const todayCount = todayActual ? t.eaten : rt;
+    const sched = Math.round(balBefore + todayCount - t.budget);   // + = behind
+    const schedTxt = sched > 0 ? fmtCal(sched) + ' behind schedule'
+      : sched < 0 ? fmtCal(-sched) + ' ahead of schedule' : 'On schedule';
+    const chg = Math.round(rt - t.budget);
+    html += '<div class="ts-today">'
+      + '<div class="lbl">Today · ' + (todayActual ? 'actual / target' : 'target / target') + '</div>'
+      + '<div class="big">' + fmtCal(todayCount) + '<span class="sl">/</span>' + fmtCal(rt) + '</div>'
+      + '<div class="sched ' + (sched > 0 ? 'behind' : sched < 0 ? 'ahead' : '') + '">' + schedTxt + '</div>'
+      + '<div class="dim">normally ' + fmtCal(r10(t.budget))
+      + (chg ? ' · ' + sign(chg) + (chg < 0 ? ' to catch up' : offDoable ? ' spare' : '') : '') + '</div>'
+      + '<div class="dim">eaten ' + fmtCal(t.eaten) + ' · '
+      + (rt - t.eaten >= 0 ? fmtCal(rt - t.eaten) + ' left' : fmtCal(t.eaten - rt) + ' over') + '</div>'
+      + '</div>';
+  }
+  if (!doable && left.length) {
+    const weekEaten = counted.reduce((s, x) => s + x.eaten, 0) + floorSum;
     const bestLoss = (7 * tdee - weekEaten) / 3500;
+    const todayFloor = !todayActual && t && t.eaten;
     html += '<div class="goal-opt" style="margin-bottom:14px;"><b class="goal-head no" style="font-size:12px;">Not doable</b>'
-      + 'Even at 0 for the rest of the week' + (t && t.eaten ? ' (today at the ' + fmtCal(t.eaten) + ' eaten)' : '')
+      + 'Even at 0 for the rest of the week' + (todayFloor ? ' (today at the ' + fmtCal(t.eaten) + ' eaten)' : '')
       + ', you’d be ' + fmtCal(floorSum - pool) + ' over. Best this week: '
       + (bestLoss >= 0 ? bestLoss.toFixed(2) + ' lbs lost' : (-bestLoss).toFixed(2) + ' lbs gained')
       + ', against a goal of ' + loss.toFixed(2) + '.</div>';
-  }
-  if (t) {
-    html += '<div class="ts-today">'
-      + '<div class="dim">Today’s target</div>'
-      + '<div class="big">' + fmtCal(t.adj) + '</div>'
-      + '<div class="dim">normally ' + fmtCal(r10(t.budget))
-      + (Math.round(t.change) ? ' · ' + sign(Math.round(t.change)) + (t.change < 0 ? ' to catch up' : doable ? ' spare' : '') : '') + '</div>'
-      + '<div class="dim">eaten ' + fmtCal(t.eaten) + ' · '
-      + (t.adj - t.eaten >= 0 ? fmtCal(t.adj - t.eaten) + ' left' : fmtCal(t.eaten - t.adj) + ' over') + '</div>'
-      + '</div>';
   }
   document.getElementById('test-today').innerHTML = html;
 
   document.getElementById('test-table').innerHTML = '<table class="wk-table ts-table">'
     + '<tr><th>Day</th><th>Budget</th><th>Eaten / new</th><th>±</th></tr>'
     + days.map(x => {
-        const diff = Math.round(x.past ? x.eaten - x.budget : x.change);
+        const done = counted.includes(x);
+        const diff = Math.round(done ? x.eaten - x.budget : x.change);
         const cls = diff > 0 ? 'ts-pos' : diff < 0 ? 'ts-neg' : '';
-        const mid = x.past ? (x.logged ? fmtCal(x.eaten) : fmtCal(x.eaten) + '*') : fmtCal(x.adj);
-        return '<tr class="' + (x.past ? 'ts-past' : '') + (x.isToday ? ' is-current' : '') + '">'
+        const mid = done ? (x.logged || x.isToday ? fmtCal(x.eaten) : fmtCal(x.eaten) + '*') : fmtCal(x.adj);
+        return '<tr class="' + (done ? 'ts-past' : '') + (x.isToday ? ' is-current' : '') + '">'
           + '<td>' + (x.isToday ? 'Today' : dayTag(x.d)) + '</td>'
           + '<td>' + fmtCal(r10(x.budget)) + '</td>'
           + '<td>' + mid + '</td>'
           + '<td class="' + cls + '">' + sign(diff) + '</td></tr>';
       }).join('')
     + '</table>'
-    + (past.some(x => !x.logged) ? '<div class="set-note" style="margin-top:6px;">* unlogged, counted as TDEE</div>' : '');
+    + (before.some(x => !x.logged) ? '<div class="set-note" style="margin-top:6px;">* unlogged, counted as TDEE</div>' : '');
 }
 
 document.getElementById('test-loss').addEventListener('change', (e) => {
@@ -3018,11 +3067,23 @@ document.getElementById('test-loss').addEventListener('change', (e) => {
   renderTest();
 });
 
-document.querySelectorAll('#test-seg button').forEach(b => b.addEventListener('click', () => {
-  store.settings.testSplit = b.dataset.mode;
+document.getElementById('test-split').addEventListener('change', (e) => {
+  store.settings.testSplit = e.target.value;
   saveStore(store);
   renderTest();
-}));
+});
+
+document.getElementById('toggle-test-today').addEventListener('change', (e) => {
+  store.settings.testTodayActual = e.target.checked;
+  saveStore(store);
+  renderTest();
+});
+
+document.getElementById('toggle-test-math').addEventListener('change', (e) => {
+  store.settings.testShowMath = e.target.checked;
+  saveStore(store);
+  renderTest();
+});
 
 // ============================================================
 // SETTINGS
