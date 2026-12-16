@@ -133,6 +133,8 @@
      2026-12-15  Calendar: bigger weight (10px, bold, centred; shifts
                  left of a beer icon), day number 13px, note 9px,
                  beer icon 10px.
+     2026-12-16  Forecast: shows only weights used in calcs; unused
+                 weigh-ins hidden, that day's calculated weight shown.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -2021,8 +2023,9 @@ function renderForecast() {
       const calText = rec.penalty ? '!' : (rec.logged ? rec.eaten : 0);
       html += `<span class="cal-day-cals">${calText}</span>`;
     }
-    if (rec.infoWeight) html += `<span class="cal-weight info">${Number(rec.infoWeight).toFixed(1)}</span>`;
-    else if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
+    // Forecast shows only the weight the calculations use; an unused
+    // (informational) weigh-in is skipped so that day's calculated weight shows.
+    if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
     cell.innerHTML = html;
 
     if (rec.isPast) cell.classList.add('past-only');
