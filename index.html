@@ -135,6 +135,8 @@
                  beer icon 10px.
      2026-12-16  Forecast: shows only weights used in calcs; unused
                  weigh-ins hidden, that day's calculated weight shown.
+     2026-12-30  Forecast: tapping a past goal date asks to remove the
+                 goal; other past days still do nothing.
      =========================================================== -->
 <html lang="en">
 <head>
@@ -2028,8 +2030,10 @@ function renderForecast() {
     if (rec.weight) html += `<span class="cal-weight ${rec.weight.type}">${rec.weight.w.toFixed(1)}</span>`;
     cell.innerHTML = html;
 
-    if (rec.isPast) cell.classList.add('past-only');
-    else cell.addEventListener('click', () => openProjModal(dateStr));
+    // Past days aren't editable; a past goal date can only have its goal removed.
+    if (!rec.isPast) cell.addEventListener('click', () => openProjModal(dateStr));
+    else if (forecastGoals()[dateStr]) cell.addEventListener('click', () => removePastGoal(dateStr));
+    else cell.classList.add('past-only');
     grid.appendChild(cell);
   });
   container.appendChild(grid);
@@ -2052,6 +2056,12 @@ document.getElementById('forecast-end').addEventListener('change', (e) => {
   store.settings.forecastEnd = e.target.value;
   saveStore(store); renderForecast();
 });
+
+function removePastGoal(dateStr) {
+  if (!confirm('Remove goal for ' + formatDate(dateStr) + '?')) return;
+  delete forecastGoals()[dateStr];
+  saveStore(store); renderForecast();
+}
 
 let projModalDate = null;
 function openProjModal(dateStr) {
